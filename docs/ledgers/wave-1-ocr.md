@@ -74,15 +74,14 @@ Plan rulings P1–P14 are in the plan. Every later deviation is recorded here as
 - Ruling (macos run 46124112621 hung for 30 minutes on PR #12): the test fakes that ignore cancellation (`StubbornReader`, and `OverlapCountingReader` on the store branch) waited in `while !released { try? await Task.sleep(…) }`. Once their task was cancelled, `Task.sleep` threw at once, `try?` swallowed it, and the loop spun without suspending. On the runner's few cores the spinning fakes held every cooperative thread, so no async test could finish. They now suspend on `ReleaseLatch` (a continuation the test resumes) and never poll. Reproduced on Linux by running `TextCoreTests` pinned to one CPU (`taskset -c 0`): it hung until killed before the fix, and passes in about 5 s after. That was the failing-first check. The production code was not at fault. (cost if wrong: none.)
 
 - Finding (28 Nov 2026, macos runs 46123418407 and 46124635587): **Vision's `.accurate` text recognition does not run on the hosted macOS runner.** The runner is a VM with an "Apple Paravirtual device" GPU and a CPU, and no Neural Engine. `RecognizeTextRequest(.accurate)` fails with `CRImageReaderError.unknownError`. The legacy `VNRecognizeTextRequest` fails with `nilError` on the default device, the GPU and the CPU. Only `.fast` works, and it misreads code (`foo(bar)` → `foolbar)`), so T5's `.accurate` stays. This contradicts T13 ("Vision runs on hosted runners"). The six tests that call Vision (three in `VisionTextReaderTests`, two in `TextPipelineTests`, and `TextWiringTests.installReadsANewScreenshotFromTheBus`) therefore fail in hosted CI. Every other macOS test, ImageIO's included, passes. Skipping or gating tests is the user's decision, so it is under `Waiting on`. The probe branch `feat/wave1-ocr-vision-probe` (diagnostic only, never a PR) is deleted locally, but this session's git proxy refuses branch deletion, so the user can delete it on GitHub.
+- Ruling (**the user's decision of 29 Nov 2026**, option (a) of the finding above): the six Vision-backed tests carry a Swift Testing `.enabled` trait. It asks `VisionCapability.shouldRun()`, which probes once per test process whether `.accurate` recognition runs, on a blank 64 × 32 image. Where it doesn't (the hosted runner), the tests report as **not run**, with the reason `needs a real Mac: Vision .accurate unavailable`, never as passed. On a real Mac they run in full.
+  - **My addition:** `BUGEYE_REQUIRE_VISION=1` forces them to run, and fail, whatever the probe says. The Mac batch sets it, so a Vision that broke on the real Mac can't hide behind the skip.
+  - **Same pattern elsewhere:** the `BUGEYE_RECORD_OCR` recorder, which returned early and so reported as passed, is now not run unless that variable names a folder. No other OCR test depends on hardware: the ImageIO and word-splitting tests run on the hosted runner.
+  - **Code:** the probe is duplicated in `MacAdaptersTests` and `BugeyeAppTests`, like the Core Text drawing helper, because `Package.swift` is contract.
+
+  (cost if wrong: low; hosted CI no longer proves Vision reads text, so the Mac batch must, step 0 in PR 4.)
 
 ## Waiting on
-
-- **The user: how PR 4's Vision-backed tests should behave in hosted CI**, where `.accurate` OCR can't run (finding above). Options:
-  - (a) Gate the six tests on a one-time availability check, so they run on the Mac batch and are reported as not run on the hosted runner.
-  - (b) Move them behind an opt-in environment variable that the Mac batch sets, like `BUGEYE_RECORD_OCR`.
-  - (c) Keep them as they are, and accept that PR 4's `macos` job stays red until it runs on a self-hosted Apple-silicon Mac.
-
-  Until then PR 4 stays a draft. It can't merge before Capture's and Quick Access's wiring PRs anyway.
 
 - Capture's and Quick Access's wiring PRs, before PR 4 (wiring) can merge and its Mac batch can run (contracts §9).
 

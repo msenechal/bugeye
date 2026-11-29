@@ -5,6 +5,7 @@ import CoreText
 import Foundation
 import ImageIO
 import Testing
+import Vision
 
 @testable import MacAdapters
 
@@ -72,20 +73,23 @@ struct DrawnText {
 }
 
 @Suite struct VisionTextReaderTests {
-    @Test func codeComesBackExactly() async throws {
+    @Test(.enabled(VisionCapability.reason) { await VisionCapability.shouldRun() })
+    func codeComesBackExactly() async throws {
         let drawn = try DrawnText.draw([("let x = foo(bar)", 40, 40)], width: 800, height: 120)
         let lines = try await VisionTextReader().recognizeText(in: drawn.image)
         #expect(lines.map(\.text) == ["let x = foo(bar)"])
     }
 
-    @Test func frenchKeepsItsAccents() async throws {
+    @Test(.enabled(VisionCapability.reason) { await VisionCapability.shouldRun() })
+    func frenchKeepsItsAccents() async throws {
         let drawn = try DrawnText.draw(
             [("Déjà vu, garçon. Où est la bibliothèque ?", 40, 40)], width: 1400, height: 120, fontName: "Helvetica")
         let lines = try await VisionTextReader().recognizeText(in: drawn.image)
         #expect(lines.map(\.text) == ["Déjà vu, garçon. Où est la bibliothèque ?"])
     }
 
-    @Test func wordBoxesLandOnTheGlyphs() async throws {
+    @Test(.enabled(VisionCapability.reason) { await VisionCapability.shouldRun() })
+    func wordBoxesLandOnTheGlyphs() async throws {
         let drawn = try DrawnText.draw([("Remember me Send reports", 60, 50)], width: 1000, height: 140)
         let lines = try await VisionTextReader().recognizeText(in: drawn.image)
         let line = try #require(lines.first)
@@ -118,5 +122,42 @@ struct DrawnText {
         #expect(line.confidence == 0.75)
         #expect(line.words.map(\.range) == [0..<2, 9..<11])
         #expect(line.words.map(\.bounds) == Array(repeating: Rect2D(x: 50, y: 25, width: 100, height: 25), count: 2))
+    }
+}
+
+/// Whether Vision's `.accurate` text recognition can run here (the user's decision of 29 Nov 2026). Hosted macOS
+/// runners are VMs without a Neural Engine, where it fails on every compute device. There, the tests that need it
+/// report as not run, with the reason below, never as passed; on a real Mac they run in full. The Mac batch sets
+/// `BUGEYE_REQUIRE_VISION=1`, which makes them run, and fail, even if the probe says no, so a broken Vision on a real
+/// Mac can't hide behind the skip.
+enum VisionCapability {
+    static let reason: Comment = "needs a real Mac: Vision .accurate unavailable"
+
+    /// Probed once per test process.
+    private static let probe = Task { await accurateRecognitionRuns() }
+
+    static func shouldRun() async -> Bool {
+        if ProcessInfo.processInfo.environment["BUGEYE_REQUIRE_VISION"] == "1" { return true }
+        return await probe.value
+    }
+
+    /// One `.accurate` request on a small blank image: true when Vision answers at all, whatever it reads.
+    private static func accurateRecognitionRuns() async -> Bool {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+        guard let image = context.makeImage() else { return false }
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        do {
+            _ = try await request.perform(on: image)
+            return true
+        } catch {
+            return false
+        }
     }
 }

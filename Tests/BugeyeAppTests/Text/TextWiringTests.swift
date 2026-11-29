@@ -13,7 +13,8 @@ import TextCore
         #expect(TextWiring.modules.isEmpty)
     }
 
-    @Test func installReadsANewScreenshotFromTheBus() async throws {
+    @Test(.enabled(VisionCapability.reason) { await VisionCapability.shouldRun() })
+    func installReadsANewScreenshotFromTheBus() async throws {
         let folder = try TempDirectory("text-wiring")
         defer { folder.remove() }
         let context = AppContext.testing(home: folder.url.path)

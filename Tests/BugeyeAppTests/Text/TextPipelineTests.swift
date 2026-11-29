@@ -8,6 +8,7 @@ import MacAdapters
 import Synchronization
 import Testing
 import TextCore
+import Vision
 
 // The real pipeline: Vision and ImageIO through TextCore's reader (OCR §8). These live here, not in
 // MacAdaptersTests, because only this test target sees TextCore (Package.swift is contract).
@@ -76,7 +77,8 @@ struct PipelineText {
 }
 
 @Suite struct TextPipelineTests {
-    @Test func aOneXImageThroughTheMapReaderLandsInOriginalPixels() async throws {
+    @Test(.enabled(VisionCapability.reason) { await VisionCapability.shouldRun() })
+    func aOneXImageThroughTheMapReaderLandsInOriginalPixels() async throws {
         let drawn = try PipelineText.draw([("Open Settings", 30, 30)], width: 400, height: 90, fontSize: 16)
         let map = try await TextMapReader(reader: VisionTextReader(), files: ImageIOFileReader())
             .read(.buffer(drawn.image), pixelsPerPoint: 1)
@@ -90,7 +92,8 @@ struct PipelineText {
         #expect(map.height == 90)
     }
 
-    @Test func aLineInsideTheStripOverlapIsReadOnce() async throws {
+    @Test(.enabled(VisionCapability.reason) { await VisionCapability.shouldRun() })
+    func aLineInsideTheStripOverlapIsReadOnce() async throws {
         // 8,200 px at 2×: strips 0..<4000 and 3800..<7800 share rows 3800..<4000.
         let drawn = try PipelineText.draw(
             [("Header line", 40, 100), ("Inside the overlap", 40, 3880), ("Middle line", 40, 6000)], width: 800,
@@ -102,8 +105,12 @@ struct PipelineText {
 
     /// `BUGEYE_RECORD_OCR=<dir>` (off in CI): writes `<png>.json` fixtures for every PNG in `<dir>` (OCR §8), in the
     /// format `TextCoreTests` replays. A name containing `@1x` is read at 1 pixel per point, anything else at 2.
-    @Test func recordFixtures() async throws {
-        guard let folder = ProcessInfo.processInfo.environment["BUGEYE_RECORD_OCR"], !folder.isEmpty else { return }
+    @Test(
+        .enabled("records fixtures only when BUGEYE_RECORD_OCR names a folder") {
+            !(ProcessInfo.processInfo.environment["BUGEYE_RECORD_OCR"] ?? "").isEmpty
+        })
+    func recordFixtures() async throws {
+        let folder = ProcessInfo.processInfo.environment["BUGEYE_RECORD_OCR"] ?? ""
         let directory = URL(fileURLWithPath: folder, isDirectory: true)
         let names = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".png") }
         for name in names.sorted() {
@@ -150,4 +157,41 @@ func writeCGImage(_ image: CGImage, to url: URL) throws {
     let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
     CGImageDestinationAddImage(destination, image, nil)
     #expect(CGImageDestinationFinalize(destination))
+}
+
+/// Whether Vision's `.accurate` text recognition can run here (the user's decision of 29 Nov 2026). Hosted macOS
+/// runners are VMs without a Neural Engine, where it fails on every compute device. There, the tests that need it
+/// report as not run, with the reason below, never as passed; on a real Mac they run in full. The Mac batch sets
+/// `BUGEYE_REQUIRE_VISION=1`, which makes them run, and fail, even if the probe says no, so a broken Vision on a real
+/// Mac can't hide behind the skip.
+enum VisionCapability {
+    static let reason: Comment = "needs a real Mac: Vision .accurate unavailable"
+
+    /// Probed once per test process.
+    private static let probe = Task { await accurateRecognitionRuns() }
+
+    static func shouldRun() async -> Bool {
+        if ProcessInfo.processInfo.environment["BUGEYE_REQUIRE_VISION"] == "1" { return true }
+        return await probe.value
+    }
+
+    /// One `.accurate` request on a small blank image: true when Vision answers at all, whatever it reads.
+    private static func accurateRecognitionRuns() async -> Bool {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+        guard let image = context.makeImage() else { return false }
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        do {
+            _ = try await request.perform(on: image)
+            return true
+        } catch {
+            return false
+        }
+    }
 }
