@@ -96,6 +96,8 @@ Slice 5 (wiring), final review of PR #28 (fresh reviewer): 0 Critical, 2 Importa
 - Ruling (PR #28's macos job, run 46126846133): `launchRegistersEveryHotkeyAndAPressStartsACapture` failed once because `aDisplayChangeCancelsTheSelection` posted the screen-change notification on the shared `NotificationCenter.default`, which every parallel test's controller observes, so it cancelled another test's selection. Root cause fixed: `CaptureWiring.Adapters.notifications` (`.default` in the app) lets each test observe its own center. (cost if wrong: none.)
 - Ruling (claude-review on PR #28, unverified concern): a field that resigns after another row started recording no longer stops the new recording; `stopRecording(id)` ends only that row's recording (nil, from the pane closing, ends any). Test failed first. (cost if wrong: none.)
 
+- Ruling (the user's ruling of 29 Nov 2026, relayed by the parent session): the adapter tests that need Screen Recording, a real freeze of every display at its own scale and a real window capture at full scale with its shadow on transparency, now exist in `Tests/BugeyeAppTests/Capture/ScreenRecordingAdapterTests.swift`. They gate on a one-time `CGPreflightScreenCaptureAccess` probe: on hosted CI they report as not run with the reason, never as passed; in the Mac batch (§9.4.1–9.4.2) they run in full. They sit in `BugeyeAppTests` because `MacAdaptersTests` can't see `CaptureCore` (`WindowShadow`). (cost if wrong: low; until the batch they're unverified, like any Mac-only check.)
+
 ## Waiting on user
 
 - The Mac batch on the wiring PR (`needs-mac-check`, contracts §9): needs the user's Mac, after #6, #20, #21 and #27 are on `main`.
