@@ -10,7 +10,7 @@ Trust this file and `git log` over memory.
 |---|---|---|---|
 | A executor | `feat/wave1-editor-executor` | https://github.com/msenechal/bugeye/pull/7 | draft; final review done |
 | B core | `feat/wave1-editor-core` | https://github.com/msenechal/bugeye/pull/14 | draft; final review done, fix pass below |
-| C app | `feat/wave1-editor-app` | | |
+| C app | `feat/wave1-editor-app` | https://github.com/msenechal/bugeye/pull/18 | draft; final review done, fix pass below |
 | D wiring | `feat/wave1-editor-wiring` | | |
 
 ## Tasks
@@ -26,7 +26,9 @@ Trust this file and `git log` over memory.
 | 9 | done | 621cbe2 | one test expectation was wrong (σ = 10 boxes); see ruling |
 | 10 | done | 2113672 | code written before its tests (see ruling); goldens recorded on Linux and checked by eye |
 | 11–13 | done | 560aaa6 | tests first, seen failing to compile |
-| 14–16 | done | (next commit) | tests written after the code (see ruling) |
+| 14–16 | done | 69d98c5 | tests written after the code (see ruling) |
+| 17–21 | done | 3cb0e49, ed354f1 | not compiled here; macOS runs 46123425797 and the run on ed354f1 green; draft PR #18 |
+| C review | done | (next commit) | fresh final review: 1 Critical, 6 Important, 10 Minor; fix pass below |
 
 ## Rulings
 
@@ -66,6 +68,9 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 
   (cost if wrong: low.)
 
+- Ruling (slice C): the canvas's blur provider returns a cached result or nil, and computes a miss off the main actor before redrawing (`BlurCache.imageOrSchedule`). A blur being drawn or resized shows the plain image for a moment until its result is ready. Exports compute synchronously, off the main actor. (cost if wrong: low; a brief flash of the unblurred region on the canvas only, never in an export.)
+- Ruling (slice C): the prompts (`EditorPrompts`) are sheets on the editor's window, falling back to app-modal without one. Tests inject scripted answers. (cost if wrong: none.)
+- Ruling (slice C): the text view is an `NSTextView` with zero inset and zero line-fragment padding, a private `UndoManager` per entry (⌘Z undoes typing only), and no smart quotes or dashes. ⌥Return arrives as `insertNewlineIgnoringFieldEditor:` and inserts a newline. (cost if wrong: low; E6's model-rendered text is the next step if the field and the render differ visibly.)
 - Ruling (claude-review on #14, two Minors): fixed, with tests that failed first.
   - Every successful write publishes `edited`, even when a newer save is queued. A queued save that then writes nothing (it fails, or the gone alert is cancelled) used to leave Quick Access's preview stale. Only the latest save marks the document saved. This replaces plan P9's "one `edited` instead of two".
   - Save As does nothing once its window closed while the panel or the render was in progress.
@@ -79,7 +84,35 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 
   Tests failed first, at compile time for the new names. (cost if wrong: none.)
 
+- Ruling (final review C, C1, Critical): ⌘Z, ⇧⌘Z and Edit ▸ Undo and Redo now reach the document. `NSWindow` answers `undo:` and `redo:` itself with its own empty undo manager, ahead of its delegate, so the canvas now answers and validates them: while typing they go to the text's undo manager, otherwise to the controller. A responder-chain test (`tryToPerform`) covers it; it can't be seen failing on Linux. (cost if wrong: none.)
+- Ruling (final review C, Important):
+  - I1: committing or cancelling text gives the canvas back its focus before the text view hides.
+  - I2: opening an editor activates Bugeye every time.
+  - I3: a second ⌘W while the close prompt is up doesn't start another; this works with the core's one-prompt-per-editor rule.
+  - I4: the active annotation's blur comes from the cache only. The base is re-rasterised only when a blur it was drawn without is ready; a result that can't be computed never triggers a redraw.
+  - I5: the render-failure message is the settled `EditorStrings.renderFailed`.
+  - I6: added tests for the responder-chain undo, Return, Esc and ⌥Return with focus and the typing undo manager, the base-cache count, zoom through the clip view's bounds, Zoom to Fit after layout, the double-close guard, the edited dot after a save from a prompt, and a leak test that types while a second editor is open.
+
+  (cost if wrong: none.)
+- Ruling (final review C, Minors): fixed:
+  - layout before Zoom to Fit;
+  - the edited dot after every save (`documentSaved`);
+  - `unmarkText` before a commit (IME);
+  - the text view's min and max size, with spell checking and autocorrection off;
+  - redraw only when the magnification changes;
+  - focus back to the canvas after a tool change;
+  - a logged fault if a window can't be shown.
+
+  Not changed:
+  - the drag handle's stale-task race. A stale result can only start a drag of an older render of the same capture during a later press; noted in the backlog.
+  - the redundant ⌥Return check (harmless).
+
+  (cost if wrong: low.)
+
+- Ruling (macos run 46124668545): that run failed on the contract test `DebugChannelTests.answersTheWaveOneCommandsOnTheMainActor`, which got no answer within its 5 s timeout. The cause was I2's `NSApp.activate()` in `show()`. Activating the unbundled test runner stalled its main thread on the hosted runner: `saveKeepsTheIDAndTheOtherAttributes` went from 0.29 s to 8.25 s and starved the debug channel, which answers on the main thread. Activation is now injected into `EditorManager` (`NSApp.activate()` in the app, a counter in tests). The opening test checks that every editor activates, not only the first. The contract test is unchanged. (cost if wrong: none.)
 - Ruling (claude-review on #14, Minor): each drag writes into its own subfolder (`Bugeye-Drag/<uuid>/<capture name>`). The dropped file keeps the capture's name (§5.8), and a later drag never replaces a file another app may still be reading. The 24 h sweep removes old subfolders. Test failed first. (cost if wrong: none.)
+
+- Ruling (claude-review on #18, Important): the drag handle's export is tied to the press that started it, by a generation counter that every press and release advances. A late export from an earlier press can no longer become the dragged file, and a release cancels the export (this was in the backlog as final review C's Minor). A test drives two presses against a slow first export. It can't be seen failing on Linux; the macOS job is the check. (cost if wrong: none.)
 
 ## Waiting on
 
