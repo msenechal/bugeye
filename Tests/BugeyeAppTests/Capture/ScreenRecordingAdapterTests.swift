@@ -52,23 +52,27 @@ struct ScreenRecordingAdapterTests {
         let id = WindowID(UInt32(window.windowNumber))
         let scale = Double(window.screen?.backingScaleFactor ?? 2)
         let size = Size2D(width: window.frame.width, height: window.frame.height)
-        let source = ScreenCaptureKitSource()
-        let pipeline = ImageIOPipeline()
-
         // The window server lists a new window shortly after it's ordered in.
         var image: CapturedImage?
         for _ in 0..<20 where image == nil {
-            image = try? await WindowShadow.atFullScale(
-                windowSize: size, scale: scale, capture: { try await source.captureWindow(id, pixelSize: $0) },
-                measure: { pipeline.pixelBuffer($0) })
+            image = await Self.captureAtFullScale(id, size: size, scale: scale)
             if image == nil { try await Task.sleep(for: .milliseconds(100)) }
         }
         let captured = try #require(image)
-        let pixels = try #require(pipeline.pixelBuffer(captured))
+        let pixels = try #require(ImageIOPipeline().pixelBuffer(captured))
         let body = try #require(WindowShadow.body(in: pixels))
         // design/02 §2.5: the body within 2 px of full scale, the shadow around it, a transparent background.
         #expect(abs(body.raw.width - size.width * scale) <= 2)
         #expect(captured.pixelWidth > Int(body.raw.width))
         #expect(pixels.pixel(x: 0, y: 0)?.alpha == 0)
+    }
+
+    /// Off the main actor: the capture closures stay in one isolation region.
+    nonisolated static func captureAtFullScale(_ id: WindowID, size: Size2D, scale: Double) async -> CapturedImage? {
+        let source = ScreenCaptureKitSource()
+        let pipeline = ImageIOPipeline()
+        return try? await WindowShadow.atFullScale(
+            windowSize: size, scale: scale, capture: { try await source.captureWindow(id, pixelSize: $0) },
+            measure: { pipeline.pixelBuffer($0) })
     }
 }
