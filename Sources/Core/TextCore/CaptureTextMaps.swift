@@ -347,7 +347,10 @@ public actor CaptureTextMaps {
             log(.failed(id: id, error: error))
             fail(job, error)
         case .failure(let error):
+            // Unreachable from the store today (every read error is a TextMapError, Moved or an event's
+            // cancellation); logged by kind anyway so an unexpected failure leaves a trace (claude-review on #15).
             jobs[id] = nil
+            log(.failed(id: id, error: .recognitionFailed(TextMapError.kind(of: error))))
             fail(job, error)
         }
     }

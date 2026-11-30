@@ -115,7 +115,7 @@ public struct TextMapReader: Sendable {
             timer.cancel()
             outcome.resume(
                 result.mapError { error in
-                    error is CancellationError ? error : TextMapError.recognitionFailed(String(describing: error))
+                    error is CancellationError ? error : TextMapError.recognitionFailed(TextMapError.kind(of: error))
                 })
         }
         Task {
@@ -130,8 +130,9 @@ public struct TextMapReader: Sendable {
                 try await outcome.value()
             } onCancel: {
                 // The recogniser is asked to stop, and the read resolves when it returns or the strip timeout passes,
-                // so a cancelled read never frees the store's one read slot while Vision still runs (slice 3 review
-                // I2). The timeout still caps a recogniser that ignores cancellation (slice 2 review I1).
+                // so a cancelled read keeps the store's one read slot while Vision still runs (slice 3 review I2), up to
+                // the timeout. A recogniser that ignores cancellation even past the timeout is abandoned and may
+                // overlap the next read: the price of never letting a hung call hold the slot (slice 2 review I1).
                 work.cancel()
             }
             try Task.checkCancellation()
@@ -140,7 +141,7 @@ public struct TextMapReader: Sendable {
             if Task.isCancelled { throw CancellationError() }
             // A recogniser that throws `CancellationError` on its own, with this read not cancelled, failed
             // (claude-review on #9): callers would otherwise treat it as a quiet cancel and never report it.
-            if error is CancellationError { throw TextMapError.recognitionFailed(String(describing: error)) }
+            if error is CancellationError { throw TextMapError.recognitionFailed(TextMapError.kind(of: error)) }
             throw error
         }
     }
