@@ -333,7 +333,8 @@ public final class QuickAccessModel {
         }
     }
 
-    private func frames() -> [CaptureID: Rect2D] {
+    /// Every shown thumbnail's frame (rule 3), Cocoa points.
+    func frames() -> [CaptureID: Rect2D] {
         QuickAccessLayout.frames(for: entries.map(\.id), anchor: anchor, position: position)
     }
 
