@@ -165,6 +165,7 @@ Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as 
 - Ruling (claude-review on #22, minor 2): the last complete frame cached for a still screen holds one of the stream's 6 buffers for at most the countdown's 3 s; the stream keeps 5. (cost if wrong: low; a dropped frame during the countdown, which isn't recorded.)
 - Ruling (claude-review on #22, minor 3): `detach` and `currentFailure` take the sample queue synchronously from the main actor. Appends there never wait (an input that isn't ready drops the sample; only tests wait for the encoder), so the wait is one sample's handling. (cost if wrong: low.)
 - Ruling (claude-review on #23, minor 2): after a stop timeout the fragments are delivered without cancelling the stuck stop: cancelling deletes the movie. A move within the volume keeps the writer's open file, so a late finish still completes it. (cost if wrong: low; a take finished after 10 s may end with a partial fragment.)
+- Ruling (user, brainstorm decision B2, relayed 30 Nov): a timeline that fails to move under its capture's identity shows no notice: nothing about the timeline is visible in Wave 1. It is logged only (no path, no content). (cost if wrong: none; a later wave can add a notice.)
 - Ruling (superseded by claude-review #4 minor 2): `TimelineStore.observe` now deletes off the main actor.
 
 ## Waiting on
