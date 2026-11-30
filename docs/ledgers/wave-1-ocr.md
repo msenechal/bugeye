@@ -91,6 +91,7 @@ Plan rulings P1–P14 are in the plan. Every later deviation is recorded here as
   - **M5:** a file deleted between the existence check and the resource values is `missing`.
 
   (cost if wrong: none.)
+- Ruling (PR #15 claude-review, Important): the wiring test asked `map(for:)` straight after publishing, but `TextServices` hands events to the store through a stream, so the store might not have seen `created` and `moved` yet. It now waits, at most 5 s, for a cached map, which only the bus's events can produce. Whichever comes first, the read of the old path or the move, the store ends up reading the new URL. The test can't run on the hosted runner (Vision), so the Mac batch's step 0 is its check. (cost if wrong: low.)
 
 ## Waiting on
 
