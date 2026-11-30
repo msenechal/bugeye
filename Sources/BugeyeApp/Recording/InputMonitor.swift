@@ -87,6 +87,10 @@ final class InputMonitor {
     private var focusGeneration = 0
     private var lookupInFlight = false
     private var lookupAgain = false
+    /// Tests: called on the main actor each time a lookup's result arrives, current or stale.
+    var onLookupResult: () -> Void = {}
+    /// Tests: whether a lookup is in flight.
+    var isLookingUp: Bool { lookupInFlight }
 
     /// `frontmost` and `frontWindow` are injectable for tests; `frontWindow` runs off the main thread: listing
     /// every window is a slow window-server call (claude-review on #22).
@@ -212,6 +216,7 @@ final class InputMonitor {
     }
 
     private func applyFocus(_ app: App, window: (id: CGWindowID, frame: Rect2D)?, host: Double, generation: Int) {
+        defer { onLookupResult() }
         // Stopped since: dropped, leaving a newer lookup's state alone (`stop` already cleared it; claude-review
         // on #24).
         guard generation == focusGeneration else { return }
