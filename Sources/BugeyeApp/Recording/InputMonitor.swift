@@ -212,9 +212,10 @@ final class InputMonitor {
     }
 
     private func applyFocus(_ app: App, window: (id: CGWindowID, frame: Rect2D)?, host: Double, generation: Int) {
-        lookupInFlight = false
-        // Stopped since: dropped.
+        // Stopped since: dropped, leaving a newer lookup's state alone (`stop` already cleared it; claude-review
+        // on #24).
         guard generation == focusGeneration else { return }
+        lookupInFlight = false
         defer {
             if lookupAgain {
                 lookupAgain = false

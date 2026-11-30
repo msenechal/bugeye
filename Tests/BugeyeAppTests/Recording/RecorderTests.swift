@@ -486,6 +486,33 @@ final class TestHostClock: Sendable {
         monitor.stop()
     }
 
+    /// claude-review on #24: a lookup from before `stop` that finishes while a newer one runs must not clear the
+    /// newer one's in-flight state; a check meanwhile waits for it instead of starting a third lookup.
+    @Test func aStaleLookupDoesNotLetAThirdOneStart() async {
+        let calls = Mutex(0)
+        let log = InputLog()
+        let monitor = InputMonitor(
+            sinks: InputMonitor.Sinks(input: { input, _ in log.inputs.append(input) }),
+            frontmost: { InputMonitor.App(pid: 4242, bundleID: "com.example.notes", name: "Notes") },
+            frontWindow: { _ in
+                let n = calls.withLock { count -> Int in
+                    count += 1
+                    return count
+                }
+                // The stale lookup is short; the newer one is still running when the stale one ends.
+                Thread.sleep(forTimeInterval: n == 1 ? 0.1 : 0.6)
+                return nil
+            })
+        monitor.resendFocus()  // lookup 1 (stale after the stop)
+        monitor.stop()
+        monitor.resendFocus()  // lookup 2, in flight until ~600 ms
+        try? await Task.sleep(for: .milliseconds(250))  // lookup 1 has ended
+        monitor.resendFocus()  // must wait for lookup 2, not start lookup 3
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(calls.withLock { $0 } == 2)
+        monitor.stop()
+    }
+
     /// A lookup that finishes after `stop` changes nothing.
     @Test func aLateLookupAfterStopIsDropped() async {
         let log = InputLog()
