@@ -8,10 +8,10 @@ Trust this file and `git log` over memory.
 
 | Slice | Branch | PR | State |
 |---|---|---|---|
-| 1 core | `feat/wave1-quick-access-core` | #8 | green (linux, macos, review), ready to merge |
-| 2 model | `feat/wave1-quick-access-model` | #10 | final review and fix pass done; claude-review findings addressed |
-| 3 mac | `feat/wave1-quick-access-mac` | #11 | final review and fix pass done; macos green (run 46124520794) |
-| 4 wiring | `feat/wave1-quick-access-wiring` | #19 (draft) | macos green with slice 3 (run 46122790078); waits for Capture's wiring PR (contracts §9) |
+| 1 core | `feat/wave1-quick-access-core` | #8 | merged 30 Nov 2026 (`73867bd`) |
+| 2 model | `feat/wave1-quick-access-model` | #10 | merged 30 Nov 2026 (`821216b`) |
+| 3 mac | `feat/wave1-quick-access-mac` | #11 | merged 30 Nov 2026 (`28071e4`) |
+| 4 wiring | `feat/wave1-quick-access-wiring` | #19 (draft) | rebased by merge on `main` after #8, #10, #11; waits for Capture's wiring PR #28 (contracts §9) |
 
 ## Tasks
 
