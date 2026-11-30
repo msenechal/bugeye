@@ -94,5 +94,8 @@ func writePNG(
         let url = folder.file("text.png")
         try Data("not a png".utf8).write(to: url)
         await #expect(throws: ImageFileError.unreadable(url)) { try await ImageIOFileReader().info(of: url) }
+        await #expect(throws: ImageFileError.unreadable(url)) {
+            try await ImageIOFileReader().pixels(of: url, rows: nil)
+        }
     }
 }

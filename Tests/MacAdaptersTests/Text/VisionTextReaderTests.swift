@@ -108,6 +108,18 @@ struct DrawnText {
     }
 }
 
+@Suite struct DrawnTextTests {
+    @Test func theLineInkLiesBetweenTheLineTopAndTopPlusTheFontSize() throws {
+        // Slice 4 review I1: the helper must not offset the ink bounds by the baseline twice.
+        let drawn = try DrawnText.draw([("Remember me", 60, 50)], width: 600, height: 140)
+        #expect(drawn.lineTops[0] >= 50 && drawn.lineTops[0] <= 50 + 32, "top \(drawn.lineTops[0])")
+        #expect(drawn.lineBottoms[0] > drawn.lineTops[0] && drawn.lineBottoms[0] <= 50 + 32 + 16)
+        // And there really is dark ink between them.
+        let mid = Int((drawn.lineTops[0] + drawn.lineBottoms[0]) / 2)
+        #expect((60..<300).contains { (drawn.image.pixel(x: $0, y: mid)?.red ?? 255) < 128 })
+    }
+}
+
 @Suite struct VisionLineTests {
     @Test func wordsAreSplitOnAnyWhitespaceIntoCharacterRangesAndUnboxedWordsAreLeftOut() {
         let text = "Où\t est  là"
@@ -122,6 +134,15 @@ struct DrawnText {
         #expect(line.confidence == 0.75)
         #expect(line.words.map(\.range) == [0..<2, 9..<11])
         #expect(line.words.map(\.bounds) == Array(repeating: Rect2D(x: 50, y: 25, width: 100, height: 25), count: 2))
+    }
+
+    @Test func offsetsCountCharactersAcrossDecomposedMarksEmojiAndAnyWhitespace() {
+        // Slice 4 review M2: Character offsets, not UTF-16 or scalars; NBSP and newline separate words.
+        let text = "Où\u{00A0}e\u{301}t👍🏽\nlà"
+        let line = VisionTextReader.line(
+            text: text, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), confidence: 1, width: 10, height: 10
+        ) { _ in CGRect(x: 0, y: 0, width: 0.5, height: 0.5) }
+        #expect(line.words.map(\.range) == [0..<2, 3..<6, 7..<9])
     }
 }
 
