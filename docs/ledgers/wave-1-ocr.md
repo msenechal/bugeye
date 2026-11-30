@@ -92,6 +92,7 @@ Plan rulings P1–P14 are in the plan. Every later deviation is recorded here as
 
   (cost if wrong: none.)
 - Ruling (PR #15 claude-review, Important): the wiring test asked `map(for:)` straight after publishing, but `TextServices` hands events to the store through a stream, so the store might not have seen `created` and `moved` yet. It now waits, at most 5 s, for a cached map, which only the bus's events can produce. Whichever comes first, the read of the old path or the move, the store ends up reading the new URL. The test can't run on the hosted runner (Vision), so the Mac batch's step 0 is its check. (cost if wrong: low.)
+- Ruling (PR #15 claude-review, Minor): `CaptureTextMaps.finish`'s generic failure branch logs nothing, and stays so. Every error a read can produce is a `TextMapError`, `Moved` or `CancellationError`; an event-cancelled read never reaches that branch. It is defensive for a cancellation of the read's own task, which nothing does, and logging a cancellation as `failed` would be wrong. (cost if wrong: none.)
 
 ## Waiting on
 
