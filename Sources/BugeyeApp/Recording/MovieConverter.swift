@@ -20,15 +20,18 @@ enum MovieConverter {
         case keptMovie(reason: String)
     }
 
+    /// `wait` is how the deadline passes: a sleep in the app; tests pass one that ends at a moment they choose, so
+    /// the deadline test doesn't depend on the runner's speed.
     static func convert(
-        _ movie: URL, to output: URL, deadline: Duration, progress: @escaping @Sendable (Double) -> Void = { _ in }
+        _ movie: URL, to output: URL, deadline: Duration, progress: @escaping @Sendable (Double) -> Void = { _ in },
+        wait: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) async -> Outcome {
         let job = Job(movie: movie, output: output, progress: progress)
         let first = FirstResult()
         let outcome = await withCheckedContinuation { (continuation: CheckedContinuation<Outcome, Never>) in
             first.set(continuation)
             let timer = Task {
-                try? await Task.sleep(for: deadline)
+                await wait(deadline)
                 guard !Task.isCancelled, first.resume(.keptMovie(reason: "timed out")) else { return }
                 job.abort()
             }
