@@ -66,19 +66,45 @@ final class InputMonitor {
         var key: @MainActor (KeyPress, Double) -> Void = { _, _ in }
     }
 
+    /// The frontmost app, as the focus line needs it.
+    struct App: Equatable, Sendable {
+        var pid: pid_t
+        var bundleID: String
+        var name: String
+    }
+
+    typealias FrontWindow = @Sendable (pid_t) -> (id: CGWindowID, frame: Rect2D)?
+
     private let sinks: Sinks
+    private let frontmost: @MainActor () -> App?
+    private let frontWindow: FrontWindow
     private var monitors: [Any] = []
     private var sampler: Timer?
     private var focusTimer: Timer?
     private var lastFocus: (pid: pid_t, window: CGWindowID?)?
     private var activation: NSObjectProtocol?
+    /// A focus lookup that finishes after a newer one started, or after `stop`, is dropped.
+    private var focusGeneration = 0
 
-    init(sinks: Sinks) {
+    /// `frontmost` and `frontWindow` are injectable for tests; `frontWindow` runs off the main thread: listing
+    /// every window is a slow window-server call (claude-review on #22).
+    init(
+        sinks: Sinks,
+        frontmost: @escaping @MainActor () -> App? = InputMonitor.systemFrontmost,
+        frontWindow: @escaping FrontWindow = { InputMonitor.frontWindow(of: $0) }
+    ) {
         self.sinks = sinks
+        self.frontmost = frontmost
+        self.frontWindow = frontWindow
     }
 
     isolated deinit {
         stop()
+    }
+
+    static func systemFrontmost() -> App? {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        return App(pid: app.processIdentifier, bundleID: app.bundleIdentifier ?? "", name: app.localizedName ?? "")
     }
 
     func start(keys: Bool) {
@@ -145,6 +171,7 @@ final class InputMonitor {
         if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
         activation = nil
         lastFocus = nil
+        focusGeneration += 1
     }
 
     private var primaryHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
@@ -160,22 +187,30 @@ final class InputMonitor {
     }
 
     /// The active app, and its frontmost window (on activation, and checked twice a second). No window title
-    /// (V14). Bugeye itself is skipped: its alerts activate it, and it isn't what was recorded (review M9).
+    /// (V14). Bugeye itself is skipped: its alerts activate it, and it isn't what was recorded (review M9). The
+    /// window lookup runs off the main thread; the line carries the host time of the check.
     private func checkFocus() {
-        guard let app = NSWorkspace.shared.frontmostApplication,
-            app.processIdentifier != ProcessInfo.processInfo.processIdentifier
-        else { return }
-        let pid = app.processIdentifier
-        let window = Self.frontWindow(of: pid)
-        if let last = lastFocus, last.pid == pid, last.window == window?.id { return }
-        lastFocus = (pid, window?.id)
-        sinks.input(
-            .focus(
-                app: app.bundleIdentifier ?? "", name: app.localizedName ?? "", window: window.map { WindowID($0.id) },
-                frame: window?.frame), HostClock.now())
+        guard let app = frontmost(), app.pid != ProcessInfo.processInfo.processIdentifier else { return }
+        focusGeneration += 1
+        let generation = focusGeneration
+        let host = HostClock.now()
+        let lookup = frontWindow
+        Task.detached { [weak self] in
+            let window = lookup(app.pid)
+            await MainActor.run { self?.applyFocus(app, window: window, host: host, generation: generation) }
+        }
     }
 
-    private static func frontWindow(of pid: pid_t) -> (id: CGWindowID, frame: Rect2D)? {
+    private func applyFocus(_ app: App, window: (id: CGWindowID, frame: Rect2D)?, host: Double, generation: Int) {
+        guard generation == focusGeneration else { return }
+        if let last = lastFocus, last.pid == app.pid, last.window == window?.id { return }
+        lastFocus = (app.pid, window?.id)
+        sinks.input(
+            .focus(app: app.bundleID, name: app.name, window: window.map { WindowID($0.id) }, frame: window?.frame),
+            host)
+    }
+
+    nonisolated static func frontWindow(of pid: pid_t) -> (id: CGWindowID, frame: Rect2D)? {
         guard
             let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]]

@@ -446,6 +446,55 @@ final class TestHostClock: Sendable {
     }
 }
 
+/// What a sink saw (tests).
+@MainActor final class InputLog {
+    var inputs: [TimelineInput] = []
+}
+
+@MainActor @Suite struct FocusWatcherTests {
+    /// claude-review on #22: the window lookup (a window-server call) runs off the main thread, and the focus line
+    /// still reaches the sink on the main actor, once per change.
+    @Test func theWindowLookupRunsOffTheMainThread() async {
+        let threads = Mutex<[Bool]>([])
+        let log = InputLog()
+        let monitor = InputMonitor(
+            sinks: InputMonitor.Sinks(input: { input, _ in log.inputs.append(input) }),
+            frontmost: { InputMonitor.App(pid: 4242, bundleID: "com.example.notes", name: "Notes") },
+            frontWindow: { _ in
+                threads.withLock { $0.append(Thread.isMainThread) }
+                return (7, Rect2D(x: 10, y: 20, width: 300, height: 200))
+            })
+        monitor.resendFocus()
+        for _ in 0..<400 where log.inputs.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(
+            log.inputs == [
+                .focus(
+                    app: "com.example.notes", name: "Notes", window: WindowID(7),
+                    frame: Rect2D(x: 10, y: 20, width: 300, height: 200))
+            ])
+        #expect(threads.withLock { $0 } == [false])
+        // The same app and window again: no second line.
+        monitor.resendFocus()
+        monitor.stop()
+    }
+
+    /// A lookup that finishes after `stop` changes nothing.
+    @Test func aLateLookupAfterStopIsDropped() async {
+        let log = InputLog()
+        let monitor = InputMonitor(
+            sinks: InputMonitor.Sinks(input: { input, _ in log.inputs.append(input) }),
+            frontmost: { InputMonitor.App(pid: 4242, bundleID: "com.example.notes", name: "Notes") },
+            frontWindow: { _ in
+                Thread.sleep(forTimeInterval: 0.1)
+                return nil
+            })
+        monitor.resendFocus()
+        monitor.stop()
+        try? await Task.sleep(for: .milliseconds(400))
+        #expect(log.inputs.isEmpty)
+    }
+}
+
 @MainActor @Suite struct InputTranslationTests {
     @Test func modifiersAndCoordinates() {
         #expect(InputTranslation.modifiers([.command, .shift]) == [.cmd, .shift])
