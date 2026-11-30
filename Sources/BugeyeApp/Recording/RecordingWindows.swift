@@ -57,7 +57,11 @@ final class RecordingWindows: RecordingSurfaces {
         panel.contentView = host
         bar = panel
         barHost = host
-        place(panel, host: host)
+        // Never shown before it has a frame (`design/11` §6, claude-review on #23).
+        guard place(panel, host: host) else {
+            closeBar()
+            return
+        }
         panel.orderFrontRegardless()
         panel.makeKey()
     }
@@ -65,12 +69,12 @@ final class RecordingWindows: RecordingSurfaces {
     func updateBar(_ state: OptionsBarState) {
         guard let panel = bar, let host = barHost else { return }
         host.rootView = OptionsBarView(state: state, action: { [weak self] in self?.handlers.bar($0) })
-        place(panel, host: host)
+        _ = place(panel, host: host)
         // SwiftUI lays the new content out after this pass: place again once it has (`design/04` §2.5, PR #23
         // review I5).
         Task { @MainActor [weak self, weak panel, weak host] in
             guard let self, let panel, let host, self.bar === panel else { return }
-            self.place(panel, host: host)
+            _ = self.place(panel, host: host)
         }
     }
 
@@ -81,10 +85,12 @@ final class RecordingWindows: RecordingSurfaces {
     }
 
     /// Re-placed whenever its width changes (`OptionsBarPlacement`).
-    private func place(_ panel: NSPanel, host: NSView) {
+    /// False when there is no screen to place it on (the frame is left unset).
+    @discardableResult
+    private func place(_ panel: NSPanel, host: NSView) -> Bool {
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize
-        guard let screen = screen(containing: barSelection) else { return }
+        guard let screen = screen(containing: barSelection) else { return false }
         let full = screen.frame
         let visible = screen.visibleFrame
         func topLeft(_ r: CGRect) -> Rect2D {
@@ -96,6 +102,7 @@ final class RecordingWindows: RecordingSurfaces {
         panel.setFrame(
             CGRect(x: origin.x, y: full.maxY - origin.y - size.height, width: size.width, height: size.height),
             display: true)
+        return true
     }
 
     // MARK: Countdown
@@ -478,22 +485,11 @@ final class WebcamBubble: NSPanel {
         configure(view)
     }
 
+    /// The preview is attached at once; finding the camera, opening it and starting the session (all slow while
+    /// the camera powers up) run on the session's queue, never the main thread (claude-review on #23).
     private func configure(_ view: NSView) {
-        let device =
-            AVCaptureDevice.DiscoverySession(
-                deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video,
-                position: .unspecified
-            ).devices.first { $0.uniqueID == cameraDevice } ?? AVCaptureDevice.default(for: .video)
-        guard let device, let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
-            DispatchQueue.main.async { [weak self] in self?.onUnavailable() }
-            return
-        }
-        session.sessionPreset = .high
-        session.addInput(input)
         let preview = AVCaptureVideoPreviewLayer(session: session)
         preview.videoGravity = .resizeAspectFill
-        preview.connection?.automaticallyAdjustsVideoMirroring = false
-        preview.connection?.isVideoMirrored = true
         preview.frame = view.bounds
         preview.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
         preview.borderColor = NSColor.white.cgColor
@@ -508,7 +504,30 @@ final class WebcamBubble: NSPanel {
                 })
         }
         let session = UncheckedBox(session)
-        sessionQueue.async { session.value.startRunning() }
+        let layer = UncheckedBox(preview)
+        let cameraDevice = cameraDevice
+        sessionQueue.async { [weak self] in
+            let device =
+                AVCaptureDevice.DiscoverySession(
+                    deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video,
+                    position: .unspecified
+                ).devices.first { $0.uniqueID == cameraDevice } ?? AVCaptureDevice.default(for: .video)
+            let session = session.value
+            guard let device, let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.onUnavailable() } }
+                return
+            }
+            session.beginConfiguration()
+            session.sessionPreset = .high
+            session.addInput(input)
+            session.commitConfiguration()
+            DispatchQueue.main.async {
+                // Mirrored like a mirror, once the connection exists.
+                layer.value.connection?.automaticallyAdjustsVideoMirroring = false
+                layer.value.connection?.isVideoMirrored = true
+            }
+            session.startRunning()
+        }
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {

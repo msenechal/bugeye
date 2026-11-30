@@ -102,6 +102,13 @@ Fresh reviewer: 1 Critical and 7 Important (6 on #23, 1 on #24), and minors.
 - #25 minors: recovery skips this instance's live takes and deletes off the main actor; the checklist's corrections (branch note, Accessibility re-read, the ● menu's Stop, bubble cycle, no " (2)" by hand, no unquoted log line).
 - Minors deferred to Backlog below.
 
+## claude-review on the retargeted PRs (30 Nov)
+
+- #16: 3 Minor. `TakeRecovery.plan(now:)` is required (1); the bubble through Restart was already a ruling (2); `targetGone` mid-take is a ruling below (3).
+- #17: no findings.
+- #22: 1 Important, 3 Minor. The focus watcher's window lookup moved off the main thread, with a generation check (Important, `FocusWatcherTests`). A take with no appended video sample has no movie (minor 1; no test: an append can't be made to fail on synthetic samples). Not changed, rulings below: the cached complete frame (minor 2) and `queue.sync` from the main actor (minor 3).
+- #23: 1 Important, 4 Minor. Delivery waits for the timeline's consumer before moving the file (Important, `theDeliveredTimelineIsCompleteWhenTheRecordingIsAnnounced`); a timeline still being created at Stop hands nothing to delivery (minor 3); the camera is found, opened and started on the session queue (minor 4); the bar is shown only once placed (minor 5). Not changed, ruling below: fragments delivered after a stop timeout (minor 2).
+
 ## Rulings
 
 Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as `Ruling: <what and why> (cost if wrong: …)`.
@@ -155,6 +162,9 @@ Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as 
 - Ruling (fix pass, PR #22 M9): one `HostClock.now()` for the sampler, the focus watcher and the recorder; the overlay's animation clock stays `systemUptime` (it only measures its own durations). (cost if wrong: none.)
 - Ruling (user, 29 Nov 2026): hardware tests gate on a one-time probe (`HardwareProbe`: Screen Recording preflight, an authorized microphone, an authorized camera) and are reported as not run with the reason where it fails, never as passed; the Mac batch runs them in full. They are spec §9 item 2's 1 s `SCStream` experiment, the microphone and the camera. On the hosted runner (run 46325959609) the Screen Recording and microphone probes passed and both tests ran and passed; the camera test was reported as not run. (cost if wrong: none; a probe that wrongly passes fails loudly.)
 - Ruling (claude-review on #16, minor 3): a display or window that disappears while recording or paused is handled by the recorder, not by `targetGone`: the stream stops with an error, `recorderFailed` ends the take with "Recording stopped" and keeps what was recorded. `targetGone` applies before the take starts. (cost if wrong: low.)
+- Ruling (claude-review on #22, minor 2): the last complete frame cached for a still screen holds one of the stream's 6 buffers for at most the countdown's 3 s; the stream keeps 5. (cost if wrong: low; a dropped frame during the countdown, which isn't recorded.)
+- Ruling (claude-review on #22, minor 3): `detach` and `currentFailure` take the sample queue synchronously from the main actor. Appends there never wait (an input that isn't ready drops the sample; only tests wait for the encoder), so the wait is one sample's handling. (cost if wrong: low.)
+- Ruling (claude-review on #23, minor 2): after a stop timeout the fragments are delivered without cancelling the stuck stop: cancelling deletes the movie. A move within the volume keeps the writer's open file, so a late finish still completes it. (cost if wrong: low; a take finished after 10 s may end with a partial fragment.)
 - Ruling (superseded by claude-review #4 minor 2): `TimelineStore.observe` now deletes off the main actor.
 
 ## Waiting on

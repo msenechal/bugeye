@@ -125,6 +125,10 @@ final class RecordingController {
     /// Pause and resume stamps that came before the timeline existed (a pause before the first frame, or while
     /// it was being created): replayed into it (PR #23 review I4).
     private var pendingStamps: [TimelineCommand] = []
+    /// The timeline's consumer, and the one finishing: delivery waits for it, so the file it moves is complete
+    /// (claude-review on #23).
+    private var timelineConsumer: Task<Void, Never>?
+    private var timelineFinishing: Task<Void, Never>?
     /// A followed window's latest recorded rect, Quartz global, clamped like the stream's (review I2).
     private var followedWindow: (id: WindowID, quartz: CGRect)?
 
@@ -574,7 +578,11 @@ final class RecordingController {
         self.timelineURL = nil
         let firstFrame = deps.firstFrame
         let deadline = deps.stopDeadline
+        let finishing = timelineFinishing
+        timelineFinishing = nil
         Task {
+            // The timeline's `end` line is written before its file is moved under the capture's identity.
+            if let finishing { _ = await Deadline.race(deadline) { await finishing.value } }
             let preview: PixelBuffer?
             if case .success(let image)? = await Deadline.race(deadline, { await firstFrame(url) }) {
                 preview = image
@@ -665,7 +673,7 @@ final class RecordingController {
         }
         pendingStamps = []
         let logger = timelineLogger
-        Task {
+        timelineConsumer = Task {
             for await command in stream {
                 switch command {
                 case .input(let input, let at): await recorder.record(input, at: at)
@@ -745,11 +753,17 @@ final class RecordingController {
         wantsTimeline = false
         firstFrameHost = nil
         pendingStamps = []
-        guard timeline != nil, let feed = timelineFeed else { return }
+        guard timeline != nil, let feed = timelineFeed else {
+            // Still being created: it is discarded when it arrives, so nothing is handed to delivery.
+            timelineURL = nil
+            return
+        }
         timeline = nil
         timelineFeed = nil
         feed.yield(.finish(deps.hostNow()))
         feed.finish()
+        timelineFinishing = timelineConsumer
+        timelineConsumer = nil
     }
 
     private func discardTimeline() {
@@ -760,6 +774,7 @@ final class RecordingController {
         guard timeline != nil, let feed = timelineFeed else { return }
         timeline = nil
         timelineFeed = nil
+        timelineConsumer = nil
         feed.yield(.discard)
         feed.finish()
     }

@@ -80,6 +80,11 @@ final class FakeRecorder: RecorderDriving, @unchecked Sendable {
     func cancel() async { note("cancel") }
 }
 
+/// The timeline's text when the recording was announced (tests).
+@MainActor final class TimelineSnapshot {
+    var text: String?
+}
+
 @MainActor
 final class FakeSurfaces: RecordingSurfaces {
     var calls: [String] = []
@@ -327,6 +332,38 @@ final class FakeSurfaces: RecordingSurfaces {
         let recorder = try #require(rig.recorders.made.first)
         #expect(recorder.request?.sourceRect == CGRect(x: 0, y: 0, width: 1512, height: 982))
         #expect(recorder.request?.display == 2)
+    }
+
+    /// claude-review on #23 (Important): the timeline is complete, `end` line included, when the recording it
+    /// belongs to is announced; delivery waits for its last write before moving it.
+    @Test func theDeliveredTimelineIsCompleteWhenTheRecordingIsAnnounced() async throws {
+        let rig = try Rig()
+        defer { rig.home.remove() }
+        let home = rig.home.url.path
+        let seen = TimelineSnapshot()
+        let subscription = rig.context.captureEvents.subscribe { event in
+            guard event.change == .created else { return }
+            seen.text = try? String(contentsOf: EventTimeline.url(for: event.item.id, home: home), encoding: .utf8)
+        }
+        rig.controller.toggle()
+        await settle { rig.surfaces.calls.contains("bar") }
+        rig.controller.bar(.record)
+        await settle { if case .countingDown(_, _, _, _, true) = rig.controller.flow.state { true } else { false } }
+        for _ in 0..<3 { rig.controller.send(.countdownTick(s1())) }
+        let recorder = try #require(rig.recorders.made.first)
+        // The stream's first frame starts the take and the timeline.
+        recorder.callbacks.firstFrame(990, Date(timeIntervalSince1970: 1_795_788_192))
+        await settle { FileManager.default.fileExists(atPath: self.takeTimelinePath(recorder)) }
+        rig.controller.toggle()
+        await settle { rig.controller.flow.state == .idle }
+        let text = try #require(seen.text)
+        #expect(text.contains("\"k\":\"end\""))
+        _ = subscription
+    }
+
+    private func takeTimelinePath(_ recorder: FakeRecorder) -> String {
+        guard let movie = recorder.request?.output else { return "/nonexistent" }
+        return movie.deletingPathExtension().path + EventTimeline.fileSuffix
     }
 
     /// Toggle, select, Record, ready, countdown: recording.
