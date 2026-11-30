@@ -58,12 +58,18 @@ Plan rulings P1–P18 are in the plan. Every later deviation is recorded here as
 - Ruling (final review of #11, M2–M6): the controller's `isolated deinit` invalidates the ticker and removes its activation observers; the copy-failure log uses the error's text, not its `userInfo`; the save-folder-unavailable log line names no folder (spec §7, test failed first); after the save panel, the app the user was in is reactivated. P17's injectable ticker factory wasn't needed: the deinit stops it and tests never spin the run loop. (cost if wrong: low.)
 - Ruling (final review of #11, M1): a double-click also delivers its two single clicks, so a ⇧-double-click toggles twice (net unchanged) and a plain double-click with a selection clears it. Accepted: rule 7's clearing on a plain click holds, and ⇧-double-click has no documented meaning. (cost if wrong: low.)
 - Ruling (final review of #11, M8): the strip is 40 pt with 28 pt buttons, so its padding is 6 pt vertical and 8 pt horizontal (spec §4's "8 pt padding" read as horizontal). (cost if wrong: low; a look detail for the manual pass.)
+- Ruling (final review of #19, I1, Important): `QuickAccessWiring.install(_:system:animated:)` is the seam (Capture's wiring has the same shape); `install(_:)` calls it with the real system and animation. The wiring tests pass a fake system and `animated: false`, so no panel stays on screen, and they run the registered Reveal and Delete handlers through the router. (cost if wrong: none.)
+- Ruling (final review of #19, I2–I4, M1–M7): the checklist expects `Save As…` on a default capture (Capture saves by default), sets `Auto-dismiss` to `Never` outside section C so multi-step tests have time, adds the ✓ click-through and drag-through steps that ledger ruling #11-I2 relies on, fixes C5's expectation (rule 7 spares the hovered thumbnail), streams the log with `--info`, says this branch must contain Capture's wiring, adds the notification, shortcut, monitor and permission-name prerequisites, restores every setting at the end, folds E9 into E8 and names `Choose…`. Each `**Expected:**` line now matches the code and spec as merged. (cost if wrong: low.)
+- Ruling (final review of #19, M9): `quickAccess.stack` rows carry each thumbnail's `frame` (Cocoa points), so the Mac batch can hover, drag and check captures without recomputing layout. Linux test failed first. The batch's steps are in `docs/checklists/wave-1-quick-access-mac-batch.md`. (cost if wrong: none.)
+- Ruling (final review of #19, M8): `runBuiltIn` (another module running Reveal or Delete through the router) records the action with trigger `.menu` and does nothing for a capture that has no thumbnail. Nothing calls it that way in Wave 1. Backlog. (cost if wrong: low.)
 
 ## Waiting on
 
 - Capture's wiring PR, for the wiring PR's merge, its Mac batch and the manual pass (contracts §9).
 
 ## Backlog
+
+- Final review of #19, M8 (30 Nov 2026): `runBuiltIn` should keep the caller's trigger and log `no thumbnail for <id>` (or act on the file directly) when the capture has no thumbnail; needed when collections or Find Capture run Delete.
 
 - claude-review on #10 (28 Nov 2026): a Save finishing after its capture was deleted leaves the moved file in the save folder. Unreachable in Wave 1 (only Quick Access publishes `deleted`, and its Delete is refused during a Save, P6). Decide when a second `deleted` publisher arrives (Duplicates).
 - Final review of #11, M7 (28 Nov 2026): the macOS tests don't assert the panel became key on hover, nor call `dragProvider()` on a real file; the Mac batch (spec §8.4) covers both.

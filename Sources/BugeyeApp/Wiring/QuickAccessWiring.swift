@@ -11,13 +11,20 @@ enum QuickAccessWiring {
     static let modules: [any FeatureModule] = [QuickAccessModule()]
 
     static func install(_ context: AppContext) {
+        install(context, system: QuickAccessSystem(), animated: true)
+    }
+
+    /// Tests pass a fake system and `animated: false`, so no panel stays on screen (final review of #19, I1).
+    @discardableResult
+    static func install(_ context: AppContext, system: QuickAccessSystem, animated: Bool) -> QuickAccessController {
         let general = context.general
         let activity = QuickAccessActivity()
         let controller = QuickAccessController(
             bus: context.captureEvents, router: context.router, specs: context.registry.quickAccessActions,
             decorations: context.thumbnailDecorations, clipboard: context.clipboard, notifier: context.notifier,
             settingsStore: context.settingsStore, fileWriter: context.fileWriter, activity: activity,
-            saveTarget: { QuickAccessSaveTarget(folder: general.folderURL, displayPath: general.displayedFolder) })
+            saveTarget: { QuickAccessSaveTarget(folder: general.folderURL, displayPath: general.displayedFolder) },
+            system: system, animated: animated)
 
         // Plan P4: a spec is shown only while it has a handler; these run the built-ins when another module asks.
         for id in [QuickAccessActionID.reveal, QuickAccessActionID.delete] {
@@ -34,5 +41,6 @@ enum QuickAccessWiring {
         #endif
         context.retain(controller)
         context.retain(activity)
+        return controller
     }
 }

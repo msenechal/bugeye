@@ -10,16 +10,20 @@ public struct QuickAccessStackRow: Hashable, Codable, Sendable {
     public var hovered: Bool
     public var selected: Bool
     public var editing: Bool
+    /// x, y, width, height in Cocoa global points (origin bottom-left of the primary display), for the Mac batch.
+    public var frame: [Double]
 }
 
 extension QuickAccessModel {
     /// The stack, oldest first.
     public func stackSnapshot() -> [QuickAccessStackRow] {
-        entries.map { entry in
-            QuickAccessStackRow(
+        let frames = frames()
+        return entries.map { entry in
+            let frame = frames[entry.id] ?? .zero
+            return QuickAccessStackRow(
                 id: entry.id.description, file: entry.item.fileURL.lastPathComponent, kind: entry.item.kind.rawValue,
                 saved: entry.item.isSaved, hovered: hovered == entry.id, selected: selection.contains(entry.id),
-                editing: entry.isEditing)
+                editing: entry.isEditing, frame: [frame.minX, frame.minY, frame.width, frame.height])
         }
     }
 
