@@ -266,6 +266,8 @@ final class RecordingController {
             guard let s = flow.state.session else { return }
             followedWindow = nil
             Task {
+                // A toggle or quit that landed first ended this session: no orphan overlay (final review M1).
+                guard flow.state.session == s else { return }
                 let result = await context.areaSelector.select(request)
                 let devices = deps.devices()
                 send(

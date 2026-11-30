@@ -35,7 +35,7 @@ enum RecordingWiring {
         ] {
             router.onMenuItem(id) { [weak controller] in controller?.menu(id) }
         }
-        context.settingsPanes.register("recording") { [store = context.settingsStore] in
+        context.settingsPanes.register(RecordingModule().id) { [store = context.settingsStore] in
             AnyView(RecordingPane(store: store))
         }
         context.termination.addFinish { [weak controller] in await controller?.finishForQuit() }

@@ -31,7 +31,7 @@ This pass checks the screen recorder on your Mac: ⇧⌘5, the options bar, the 
 | ✕ (or Esc) | the options bar | cancels |
 | Pause / Resume, Stop, Restart, Discard | the ● menu (the Bugeye menu while recording) | as named |
 | ⇧⌘3, ⇧⌘4 | anywhere | Capture's screenshots |
-| ⌘Q | the Bugeye menu (Quit Bugeye) | quits; waits for a recording to be saved |
+| Quit Bugeye | the Bugeye menu when not recording; while recording, Terminal: `osascript -e 'tell application id "dev.msenechal.bugeye" to quit'` | quits; waits for a recording to be saved |
 
 ## How to check
 
@@ -98,8 +98,13 @@ log show --last 10m --predicate 'subsystem == "dev.msenechal.bugeye"' --info   #
    **Expected:** the border, rings, badge and bubble disappear at once; an hourglass shows in the menu bar, its menu reads "Finishing…" then "Finishing… <n> %"; then a Quick Access thumbnail appears with "▶ 00:10" (or the length you recorded).
 5. Record again with Mic and System audio on, speak and play music, then press ⇧⌘5 to stop.
    **Expected:** recording stops the same way; the file plays in QuickTime with your voice and the music on one track.
-6. Record, then press ⌘Q while it is finishing.
-   **Expected:** Bugeye waits, delivers the recording (it is in `~/Pictures/Bugeye`), then quits.
+6. Record for about 10 s, then quit from Terminal while still recording (the Bugeye menu shows the ● entries then, with no Quit):
+   ```sh
+   osascript -e 'tell application id "dev.msenechal.bugeye" to quit'
+   ```
+   **Expected:** the recording stops, Bugeye finishes and delivers it (it is in `~/Pictures/Bugeye`), then quits.
+7. Relaunch Bugeye, record, stop, and run the same command while the menu reads "Finishing…".
+   **Expected:** Bugeye waits, delivers the recording, then quits.
 
 ### E. Restart and Discard
 
@@ -114,13 +119,13 @@ log show --last 10m --predicate 'subsystem == "dev.msenechal.bugeye"' --info   #
 
 1. Record with Clicks on; left-click and right-click inside the area.
    **Expected:** in the video, a yellow ring for each left click and a pink one for each right click, growing and fading in half a second. Clicks on the bubble don't ring.
-2. Record with Keys on and "Show all keystrokes (not just shortcuts)" off (Settings → Recording); press ⌘S, ⇧⌘3, type a word, then ⌘Z three times quickly.
-   **Expected:** in the video, a dark badge 40 pt above the bottom of the area shows "⌘ S", "⇧ ⌘ 3" and "⌘ Z ×3"; the typed word never appears.
+2. Record with Keys on and "Show all keystrokes (not just shortcuts)" off (Settings → Recording); press ⌘S, ⌥⌘C, type a word, then ⌘Z three times quickly.
+   **Expected:** in the video, a dark badge 40 pt above the bottom of the area shows "⌘ S", "⌥ ⌘ C" and "⌘ Z ×3"; the typed word never appears.
 3. Turn "Show all keystrokes (not just shortcuts)" on and type a word while recording.
    **Expected:** each letter shows in the badge.
 4. With Cam on: drag the bubble to the top-left, release it, double-click it three times, switch camera in ⌄ (if you have two).
    **Expected:** it snaps to the nearest corner; double-click cycles Medium → Large → Small → Medium (it starts at Medium) and the next recording starts at the size you left; switching camera keeps the corner; the bubble is in the video.
-5. Open the ● menu and a Quick Access thumbnail while recording.
+5. While recording, open the ● menu, and take a screenshot with ⇧⌘4 so a Quick Access thumbnail appears.
    **Expected:** neither is in the video; the border, bar and countdown never are.
 
 ### G. Window recording
@@ -128,7 +133,7 @@ log show --last 10m --predicate 'subsystem == "dev.msenechal.bugeye"' --info   #
 1. Record a window (⇧⌘5, Space, click it). Move the window around, open one of its menus, and open a sheet (e.g. a Save dialog).
    **Expected:** the video follows the window at its starting size; the menu is visible in the video; tell me whether the sheet is (a known limit of the window server).
 2. Move the window to your other display while recording.
-   **Expected:** the border follows; the video shows nothing new once the window has left the recorded display.
+   **Expected:** the border follows the window up to the edge of the recorded display and stops there; the video shows nothing new once the window has left that display.
 
 ### H. The result
 
@@ -143,8 +148,8 @@ log show --last 10m --predicate 'subsystem == "dev.msenechal.bugeye"' --info   #
 
 ### I. Gating
 
-1. Press ⇧⌘5 and, while the overlay or the bar is up, press ⇧⌘4.
-   **Expected:** nothing happens: no crosshair, no screenshot, and the recording overlay or bar stays as it was.
+1. Press ⇧⌘5 and, while the selection overlay, the bar or the 3 · 2 · 1 countdown is up, press ⇧⌘4.
+   **Expected:** nothing happens: no crosshair, no screenshot, and the recording overlay, bar or countdown stays as it was.
 2. While recording, press ⇧⌘4 and take a screenshot.
    **Expected:** the screenshot works, and its overlay isn't in the recording.
 
