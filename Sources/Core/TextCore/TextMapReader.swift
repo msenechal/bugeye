@@ -115,7 +115,7 @@ public struct TextMapReader: Sendable {
             timer.cancel()
             outcome.resume(
                 result.mapError { error in
-                    error is CancellationError ? error : TextMapError.recognitionFailed(String(describing: error))
+                    error is CancellationError ? error : TextMapError.recognitionFailed(TextMapError.kind(of: error))
                 })
         }
         Task {
@@ -140,7 +140,7 @@ public struct TextMapReader: Sendable {
             if Task.isCancelled { throw CancellationError() }
             // A recogniser that throws `CancellationError` on its own, with this read not cancelled, failed
             // (claude-review on #9): callers would otherwise treat it as a quiet cancel and never report it.
-            if error is CancellationError { throw TextMapError.recognitionFailed(String(describing: error)) }
+            if error is CancellationError { throw TextMapError.recognitionFailed(TextMapError.kind(of: error)) }
             throw error
         }
     }

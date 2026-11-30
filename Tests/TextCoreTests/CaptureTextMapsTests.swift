@@ -334,7 +334,7 @@ final class StoreHarness: Sendable {
     @Test func failuresAreNotCached() async throws {
         let h = StoreHarness(steps: [.failure("vision broke")])
         let a = try h.capture(width: 1)
-        let expected = TextMapError.recognitionFailed(String(describing: FakeFailure("vision broke")))
+        let expected = TextMapError.recognitionFailed(TextMapError.kind(of: FakeFailure("vision broke")))
         await #expect(throws: expected) { try await h.store.map(for: a) }
         #expect(h.logs.contains(.failed(id: a.id, error: expected)))
         #expect(await h.store.cached(a.id) == nil)

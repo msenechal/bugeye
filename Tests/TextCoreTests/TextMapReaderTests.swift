@@ -96,7 +96,7 @@ import Testing
 
     @Test func readerErrorsAreWrapped() async throws {
         let text = FakeTextReader(steps: [.failure("vision broke")])
-        await #expect(throws: TextMapError.recognitionFailed(String(describing: FakeFailure("vision broke")))) {
+        await #expect(throws: TextMapError.recognitionFailed(TextMapError.kind(of: FakeFailure("vision broke")))) {
             try await reader(text).read(.buffer(try blank(10, 10)), pixelsPerPoint: 2)
         }
     }
@@ -363,7 +363,7 @@ struct SelfCancellingReader: TextReader {
     @Test func aRecogniserThatCancelsItselfIsARecognitionFailure() async throws {
         // claude-review on #9: only a cancellation of the read itself is a cancellation.
         let image = try PixelBuffer(width: 4, height: 4, fill: RGBA8(red: 0, green: 0, blue: 0))
-        await #expect(throws: TextMapError.recognitionFailed(String(describing: CancellationError()))) {
+        await #expect(throws: TextMapError.recognitionFailed(TextMapError.kind(of: CancellationError()))) {
             try await TextMapReader(reader: SelfCancellingReader(), files: FakeImageFileReader())
                 .read(.buffer(image), pixelsPerPoint: 2)
         }
