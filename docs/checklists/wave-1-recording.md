@@ -6,7 +6,7 @@ This pass checks the screen recorder on your Mac: ⇧⌘5, the options bar, the 
 
 1. Quit the first build's Bugeye (`/Applications/Bugeye.app`), so ⇧⌘5 reaches the new one.
 2. Turn off macOS's own ⇧⌘5: System Settings → Keyboard → Keyboard Shortcuts… → Screenshots → untick "Screenshot and recording options".
-3. Build and install the wiring branch once Capture's and Quick Access's wiring PRs have landed on `main` and been merged into it (until then ⇧⌘5 can't open a selection):
+3. Build and install the wiring branch (it includes `main`, with Capture's and Quick Access's features):
    ```sh
    cd ~/path/to/bugeye
    git fetch origin && git checkout feat/wave1-recording-wiring && git pull

@@ -58,7 +58,7 @@ enum RecordingWiring {
             reader: AXPointReader(),
             devices: { (CaptureDevices.microphones(), CaptureDevices.cameras()) },
             freeBytes: { DiskSpace.freeBytes(at: $0) },
-            hostNow: { CMClockGetTime(CMClockGetHostTimeClock()).seconds },
+            hostNow: { HostClock.now() },
             convert: { mov, mp4, deadline, progress in
                 await MovieConverter.convert(mov, to: mp4, deadline: deadline, progress: progress)
             },
