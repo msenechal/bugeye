@@ -154,6 +154,7 @@ Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as 
 - Ruling (fix pass, PR #23 I4): inputs that arrive before the timeline exists are dropped (they precede its origin); only pause and resume stamps wait for it. (cost if wrong: none.)
 - Ruling (fix pass, PR #22 M9): one `HostClock.now()` for the sampler, the focus watcher and the recorder; the overlay's animation clock stays `systemUptime` (it only measures its own durations). (cost if wrong: none.)
 - Ruling (user, 29 Nov 2026): hardware tests gate on a one-time probe (`HardwareProbe`: Screen Recording preflight, an authorized microphone, an authorized camera) and are reported as not run with the reason where it fails, never as passed; the Mac batch runs them in full. They are spec §9 item 2's 1 s `SCStream` experiment, the microphone and the camera. On the hosted runner (run 46325959609) the Screen Recording and microphone probes passed and both tests ran and passed; the camera test was reported as not run. (cost if wrong: none; a probe that wrongly passes fails loudly.)
+- Ruling (claude-review on #16, minor 3): a display or window that disappears while recording or paused is handled by the recorder, not by `targetGone`: the stream stops with an error, `recorderFailed` ends the take with "Recording stopped" and keeps what was recorded. `targetGone` applies before the take starts. (cost if wrong: low.)
 - Ruling (superseded by claude-review #4 minor 2): `TimelineStore.observe` now deletes off the main actor.
 
 ## Waiting on

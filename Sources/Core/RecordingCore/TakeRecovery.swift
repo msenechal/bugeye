@@ -58,8 +58,9 @@ public enum TakeRecovery {
 
     /// Takes not in `liveTakes` and quiet for `quietSeconds` before `now` are recovered or deleted. A timeline
     /// with no movie is left alone: its recording may have been delivered just before a crash (the Wave 2 index
-    /// can sweep orphans).
-    public static func plan(files: [File], liveTakes: Set<UUID>, now: Date = .distantFuture) -> Plan {
+    /// can sweep orphans). `now` is required: a default far in the future would make every file look quiet and
+    /// turn the guard against a second running instance off (claude-review on #16).
+    public static func plan(files: [File], liveTakes: Set<UUID>, now: Date) -> Plan {
         var movs: [UUID: File] = [:]
         var mp4s: [UUID: File] = [:]
         var timelines: [UUID: File] = [:]
