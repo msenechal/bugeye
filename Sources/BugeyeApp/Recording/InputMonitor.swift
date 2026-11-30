@@ -83,8 +83,10 @@ final class InputMonitor {
     private var focusTimer: Timer?
     private var lastFocus: (pid: pid_t, window: CGWindowID?)?
     private var activation: NSObjectProtocol?
-    /// A focus lookup that finishes after a newer one started, or after `stop`, is dropped.
+    /// Bumped by `stop`: a lookup that finishes after it is dropped.
     private var focusGeneration = 0
+    private var lookupInFlight = false
+    private var lookupAgain = false
 
     /// `frontmost` and `frontWindow` are injectable for tests; `frontWindow` runs off the main thread: listing
     /// every window is a slow window-server call (claude-review on #22).
@@ -172,6 +174,8 @@ final class InputMonitor {
         activation = nil
         lastFocus = nil
         focusGeneration += 1
+        lookupInFlight = false
+        lookupAgain = false
     }
 
     private var primaryHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
@@ -191,7 +195,13 @@ final class InputMonitor {
     /// window lookup runs off the main thread; the line carries the host time of the check.
     private func checkFocus() {
         guard let app = frontmost(), app.pid != ProcessInfo.processInfo.processIdentifier else { return }
-        focusGeneration += 1
+        // One lookup at a time: a check that comes while one runs is run once more when it ends, so a slow
+        // window server can't keep every result superseded (claude-review on #22).
+        guard !lookupInFlight else {
+            lookupAgain = true
+            return
+        }
+        lookupInFlight = true
         let generation = focusGeneration
         let host = HostClock.now()
         let lookup = frontWindow
@@ -202,7 +212,15 @@ final class InputMonitor {
     }
 
     private func applyFocus(_ app: App, window: (id: CGWindowID, frame: Rect2D)?, host: Double, generation: Int) {
+        lookupInFlight = false
+        // Stopped since: dropped.
         guard generation == focusGeneration else { return }
+        defer {
+            if lookupAgain {
+                lookupAgain = false
+                checkFocus()
+            }
+        }
         if let last = lastFocus, last.pid == app.pid, last.window == window?.id { return }
         lastFocus = (app.pid, window?.id)
         sinks.input(

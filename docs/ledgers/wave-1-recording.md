@@ -109,6 +109,8 @@ Fresh reviewer: 1 Critical and 7 Important (6 on #23, 1 on #24), and minors.
 - #22: 1 Important, 3 Minor. The focus watcher's window lookup moved off the main thread, with a generation check (Important, `FocusWatcherTests`). A take with no appended video sample has no movie (minor 1; no test: an append can't be made to fail on synthetic samples). Not changed, rulings below: the cached complete frame (minor 2) and `queue.sync` from the main actor (minor 3).
 - #23: 1 Important, 4 Minor. Delivery waits for the timeline's consumer before moving the file (Important, `theDeliveredTimelineIsCompleteWhenTheRecordingIsAnnounced`); a timeline still being created at Stop hands nothing to delivery (minor 3); the camera is found, opened and started on the session queue (minor 4); the bar is shown only once placed (minor 5). Not changed, ruling below: fragments delivered after a stop timeout (minor 2).
 
+- Carried to #24 (minors answered on #22 and #23 threads): the focus watcher runs one lookup at a time and reruns once if a check came meanwhile (the generation now changes only at `stop`); the first frame is retimed once; a refused clipboard write and a timeline that can't be moved are logged (`clipboardAndTimelineFailuresAreLogged`), with no notice (B2).
+
 ## Rulings
 
 Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as `Ruling: <what and why> (cost if wrong: …)`.

@@ -103,6 +103,8 @@ final class MovieWriter: @unchecked Sendable {
 
     func appendVideo(_ sample: CMSampleBuffer, host: Double) {
         guard isArmed, isWriting else { return }
+        // The first frame's copy at 0, made once.
+        var firstCopy: CMSampleBuffer?
         if !hasStarted {
             // The session starts only with a frame the input can take, so the movie never opens on a gap
             // (review M11).
@@ -111,7 +113,8 @@ final class MovieWriter: @unchecked Sendable {
                 return
             }
             // A frame that can't be retimed doesn't start the take (claude-review on #22).
-            guard retimed(sample, to: 0) != nil else { return }
+            guard let first = retimed(sample, to: 0) else { return }
+            firstCopy = first
             clock.begin(at: host)
             writer.startSession(atSourceTime: .zero)
             hasStarted = true
@@ -119,7 +122,7 @@ final class MovieWriter: @unchecked Sendable {
             if pausedBeforeStart {
                 // The first frame is written at 0, then nothing until the resume.
                 pausedBeforeStart = false
-                if let copy = retimed(sample, to: 0), append(copy, to: video) {
+                if append(first, to: video) {
                     lastVideoTime = 0
                     videoSamples += 1
                 }
@@ -132,7 +135,7 @@ final class MovieWriter: @unchecked Sendable {
             droppedSamples += 1
             return
         }
-        guard let copy = retimed(sample, to: time) else { return }
+        guard let copy = firstCopy ?? retimed(sample, to: time) else { return }
         if append(copy, to: video) {
             lastVideoTime = time
             videoSamples += 1

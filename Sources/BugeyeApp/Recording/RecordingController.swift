@@ -140,7 +140,12 @@ final class RecordingController {
                 fileWriter: context.fileWriter, bus: context.captureEvents, decorations: context.thumbnailDecorations,
                 clipboard: context.clipboard, notifier: context.notifier,
                 timelines: TimelineStore(home: context.home), settings: context.settingsStore, home: context.home,
-                saveFolder: { [general = context.general] in general.folderURL }))
+                saveFolder: { [general = context.general] in general.folderURL },
+                // `self.logger` can't be read before every stored property is set.
+                log: { message in
+                    Logger(subsystem: CaptureFolders.bundleID, category: "recording")
+                        .error("\(message, privacy: .public)")
+                }))
     }
 
     // MARK: Inputs
