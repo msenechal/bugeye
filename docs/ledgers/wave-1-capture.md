@@ -19,6 +19,8 @@ Trust this file and `git log` over memory.
 | 12 | done | 0018f34 | see ruling on test order |
 | 13 | done | 2e4ea30 | see ruling on test order |
 | 14–15 | done | 12a155e | slice 3 (`feat/wave1-capture-mac`), not compiled here; manual macOS run https://github.com/msenechal/bugeye/actions/runs/46124357539 built and passed every test first time |
+| 16–18 | done | 3b41697 (rebased), fix pass 526b6e1 | slice 4 (`feat/wave1-capture-app`, PR #27), not compiled here; macos green on 2ed2a94 (run 46127300620) |
+| 19–20 | done | 7463fb5 (rebased), fix pass 463d37f, 3ede531 | slice 5 (`feat/wave1-capture-wiring`, PR #28, `needs-mac-check`); macos green on cc32ad3 (run 46127299438) |
 
 ## Rulings
 
@@ -83,10 +85,29 @@ Slice 4 (app layer), final review of PR #27 (fresh reviewer): 1 Critical, 3 Impo
 
 - Ruling (claude-review on PR #27, Minor): only bare Esc and Delete cancel or clear while recording; with a modifier they're typed combos, which the model refuses as invalid. Carried in the next push, as the review rules ask. (cost if wrong: none.)
 
+Slice 5 (wiring), final review of PR #28 (fresh reviewer): 0 Critical, 2 Important, 6 Minor. Fix pass:
+
+- Ruling (review I1, Important): the same Shortcuts defect as slice 4's C1/I2; fixed there and merged here.
+- Ruling (review I2, Important): `install` returns `LaunchHandles` (the launch purge task, the hourly timer, the display-change observer); tests check the launch purge removes an old temp file, the timer is hourly, and a display change cancels a selection. (cost if wrong: none.)
+- Ruling (review M2, M5, M6): launch-step tests stop the timer and observer afterwards; a `capture.click <display> <x> <y>` debug command lets the Mac batch pick a window (§9.4.2) without a real mouse; the Screen Recording alert is presented on the next main-loop turn, not inside the controller's event handling. (cost if wrong: none.)
+- Ruling (review M1): the live `CarbonHotkeyRegistrar` is created in `install`, so building `AppServices` in shell tests installs a Carbon event handler (no hotkey, window or timer, so contracts §4.5 holds). Accepted; backlog item below. (cost if wrong: none; a handler with nothing registered.)
+- Ruling (review M3): checklist fixed (I.7 named, F.3 rewritten, the macOS-conflict row message quoted in full, one Expected line per test). (cost if wrong: none.)
+
+- Ruling (PR #28's macos job, run 46126846133): `launchRegistersEveryHotkeyAndAPressStartsACapture` failed once because `aDisplayChangeCancelsTheSelection` posted the screen-change notification on the shared `NotificationCenter.default`, which every parallel test's controller observes, so it cancelled another test's selection. Root cause fixed: `CaptureWiring.Adapters.notifications` (`.default` in the app) lets each test observe its own center. (cost if wrong: none.)
 - Ruling (claude-review on PR #28, unverified concern): a field that resigns after another row started recording no longer stops the new recording; `stopRecording(id)` ends only that row's recording (nil, from the pane closing, ends any). Test failed first. (cost if wrong: none.)
+
+- Ruling (the user's ruling of 29 Nov 2026, relayed by the parent session): the adapter tests that need Screen Recording, a real freeze of every display at its own scale and a real window capture at full scale with its shadow on transparency, now exist in `Tests/BugeyeAppTests/Capture/ScreenRecordingAdapterTests.swift`. They gate on a one-time `CGPreflightScreenCaptureAccess` probe: on hosted CI they report as not run with the reason, never as passed; in the Mac batch (§9.4.1–9.4.2) they run in full. They sit in `BugeyeAppTests` because `MacAdaptersTests` can't see `CaptureCore` (`WindowShadow`). (cost if wrong: low; until the batch they're unverified, like any Mac-only check.)
+
+- Finding (macos run 46326250358, 29–30 Nov 2026): on GitHub's hosted Mac (`xcode-27` image) the probe passed: `CGPreflightScreenCaptureAccess()` is true for the test process, so `ScreenRecordingAdapterTests` ran for real and passed: a real ScreenCaptureKit freeze of every display at its own scale, a single-display freeze, and a real window capture at full scale with its shadow on transparency. Hosted CI therefore covers Mac batch §9.4.1 and §9.4.2 on the runner's display; the batch still runs them on the user's Retina screen and 1× external monitor, which the runner can't stand in for. (cost if wrong: none; the probe decides each run.)
+
+- Ruling (claude-review on PR #28, Minor): `LaunchHandles.startPurge` is the one way a purge starts, at launch or on an hourly tick. It skips a tick while the last purge is still running, so two purges never list and delete the same files. The latest task is kept in `launch.purge`, and the timer holds `launch` weakly. Test failed first (`aPurgeTickIsSkippedWhileTheLastPurgeIsStillRunning`). (cost if wrong: none; a skipped tick runs an hour later.)
 
 ## Waiting on user
 
+- The Mac batch on the wiring PR (`needs-mac-check`, contracts §9): needs the user's Mac, after #6, #20, #21 and #27 are on `main`.
+
+
 ## Backlog:
 
+- `CaptureWiring` could take its adapters from `AppServices` (or the registrar install its Carbon handler lazily), so shell tests don't install a Carbon event handler (slice 5 review M1).
 - Hotkey letters use US key positions (`kVK_ANSI_*`); resolve them through the current keyboard layout (`UCKeyTranslate`) so a letter binding works on AZERTY (slice 3 review M5).
