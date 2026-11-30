@@ -464,6 +464,9 @@ import Testing
         #expect(rows[1]["hovered"] as? Bool == true)
         #expect(rows[1]["saved"] as? Bool == true)
         #expect(rows[1]["editing"] as? Bool == false)
+        // Where each thumbnail is, for the Mac batch (Cocoa points; final review of #19, M9).
+        #expect(rows[1]["frame"] as? [Double] == [16, 41, 240, 176])
+        #expect(rows[0]["frame"] as? [Double] == [16, 227, 240, 176])
         #expect(!json.contains("\n"))
     }
 }
