@@ -18,13 +18,14 @@ enum TextWiring {
         return TextServices(maps: maps, bus: context.captureEvents)
     }
 
+    nonisolated private static let logger = Logger(subsystem: CaptureFolders.bundleID, category: "text")
+
     /// Ids, sizes and timings only: the lines never hold recognised text or file names (OCR §6), so they are public.
     nonisolated static func log(_ line: TextLogLine) {
-        let logger = Logger(subsystem: CaptureFolders.bundleID, category: "text")
         let message = line.description
         switch line {
-        case .failed: logger.error("\(message, privacy: .public)")
-        default: logger.notice("\(message, privacy: .public)")
+        case .failed: Self.logger.error("\(message, privacy: .public)")
+        default: Self.logger.notice("\(message, privacy: .public)")
         }
     }
 }
