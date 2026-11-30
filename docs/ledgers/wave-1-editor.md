@@ -8,10 +8,10 @@ Trust this file and `git log` over memory.
 
 | Slice | Branch | PR | State |
 |---|---|---|---|
-| A executor | `feat/wave1-editor-executor` | https://github.com/msenechal/bugeye/pull/7 | draft; final review done |
-| B core | `feat/wave1-editor-core` | https://github.com/msenechal/bugeye/pull/14 | draft; final review done, fix pass below |
-| C app | `feat/wave1-editor-app` | https://github.com/msenechal/bugeye/pull/18 | draft; final review done, fix pass below |
-| D wiring | `feat/wave1-editor-wiring` | | |
+| A executor | `feat/wave1-editor-executor` | https://github.com/msenechal/bugeye/pull/7 | merged |
+| B core | `feat/wave1-editor-core` | https://github.com/msenechal/bugeye/pull/14 | merged |
+| C app | `feat/wave1-editor-app` | https://github.com/msenechal/bugeye/pull/18 | merged |
+| D wiring | `feat/wave1-editor-wiring` | https://github.com/msenechal/bugeye/pull/26 | ready; `main` (with #28 and #19) merged in |
 
 ## Tasks
 
@@ -28,7 +28,8 @@ Trust this file and `git log` over memory.
 | 11–13 | done | 560aaa6 | tests first, seen failing to compile |
 | 14–16 | done | 69d98c5 | tests written after the code (see ruling) |
 | 17–21 | done | 3cb0e49, ed354f1 | not compiled here; macOS runs 46123425797 and the run on ed354f1 green; draft PR #18 |
-| C review | done | (next commit) | fresh final review: 1 Critical, 6 Important, 10 Minor; fix pass below |
+| C review | done | c0af0d8, 257e075 | fresh final review: 1 Critical, 6 Important, 10 Minor; fix pass below |
+| 22–23 | done | 30d962b, 14ff73c | wiring and checklist; not compiled here; macOS runs 46125714648 and 46126137861 green; D review: 0 Critical, 1 Important, 8 Minor, fixed |
 
 ## Rulings
 
@@ -112,11 +113,24 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 - Ruling (macos run 46124668545): that run failed on the contract test `DebugChannelTests.answersTheWaveOneCommandsOnTheMainActor`, which got no answer within its 5 s timeout. The cause was I2's `NSApp.activate()` in `show()`. Activating the unbundled test runner stalled its main thread on the hosted runner: `saveKeepsTheIDAndTheOtherAttributes` went from 0.29 s to 8.25 s and starved the debug channel, which answers on the main thread. Activation is now injected into `EditorManager` (`NSApp.activate()` in the app, a counter in tests). The opening test checks that every editor activates, not only the first. The contract test is unchanged. (cost if wrong: none.)
 - Ruling (claude-review on #14, Minor): each drag writes into its own subfolder (`Bugeye-Drag/<uuid>/<capture name>`). The dropped file keeps the capture's name (§5.8), and a later drag never replaces a file another app may still be reading. The 24 h sweep removes old subfolders. Test failed first. (cost if wrong: none.)
 
+- Ruling (claude-review on #14, Minor, not changed): `EditorSessions` keeps its `fileExists` check and Save As's `realpath` comparisons on the main actor. Each user action does one cached metadata lookup (plus two `realpath` calls for Save As), and the check has to decide between the gone alert and a render before either starts (E19). Decode, render, encoding and the write itself stay off the main actor. If a capture on a network volume ever stalls the UI, the fix is an async existence check with the same ordering. (cost if wrong: low; a brief stall on a slow network volume.)
 - Ruling (claude-review on #18, Important): the drag handle's export is tied to the press that started it, by a generation counter that every press and release advances. A late export from an earlier press can no longer become the dragged file, and a release cancels the export (this was in the backlog as final review C's Minor). A test drives two presses against a slow first export. It can't be seen failing on Linux; the macOS job is the check. (cost if wrong: none.)
+
+- Ruling (final review D, I1, Important): a test drives every entry point through the router: Edit, double-click, the screenshot opener and Open Last Capture. It sees the retained manager react through the open-failed notice, which needs no window. A `.recording` item through Edit does nothing. It also checks that install shows nothing and opens no document window. Deleting `context.retain(manager)` makes it fail. (cost if wrong: none.)
+- Ruling (final review D, Minors): fixed.
+  - The save-folder closure captures `GeneralSettings`, with no unreachable fallback.
+  - The vacuous `AppServices.modules` test is dropped.
+  - The checklist got three fixes:
+    - B3 runs on a fresh capture with the drag tools named.
+    - The Shortcuts table gains ⇧⌘3 and "⇧⌘4, then Space", and the prerequisites now say macOS's own screenshot shortcuts must be off.
+    - The xattr checks CI already covers are dropped, and A5 now checks the real missing-file notice.
+  - The PR body's `Next` line points to `docs/backlog.md`.
+
+  (cost if wrong: none.)
 
 ## Waiting on
 
-- Capture's and Quick Access's wiring PRs, before slice D merges and before the manual pass (contracts §9).
+- The user's manual pass (`docs/checklists/wave-1-editor.md`) on #26's build, including E23's Strong 5K blur timing.
 
 ## Backlog
 
