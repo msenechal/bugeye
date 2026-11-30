@@ -57,6 +57,10 @@ Plan rulings P1–P14 are in the plan. Every later deviation is recorded here as
 
 - Ruling (claude-review round 1, Minor): a failed `move(.new(id))` gives the source back its previous identity (or removes the one it set), so "the source is still there" holds with its own ID. The ID is still written onto the source first, as §4.1.2 says. And `write` now uses the short `.bugeye-<uuid>.tmp` temp name like the new methods, so names near 255 bytes work (Wave 0 backlog M3, now resolved). Tests failed first. (cost if wrong: none.)
 
+## Contract amendments
+
+- Ruling (amendment K2, `feat/wave1-contracts-debug-channel`, 30 Nov 2026): `DebugChannelTests.answersPingAndModules` and `aClientThatHangsUpBeforeTheReplyDoesNotKillTheApp` timed out on PR #30's first macos run (both failed after 9.0 s; passed on main and on the re-run). Root cause: the channel answers every command through `DispatchQueue.main.sync`, the tests also built their handler with `MainActor.run`, and under full-suite load the main queue was serviced ~9–10 s late (dozens of main-actor tests in the same run took ~10.6 s, `theSocketIsPrivateAndRemovedOnStop` 9 s with no `ask` at all), past the test client's fixed 5 s `SO_RCVTIMEO`. Not a hang in the channel. Fix: `DebugChannel` gains `init(path:respond:)` (the handler init keeps the main-actor hop, K23 unchanged); the transport tests (line order, hang-up, socket mode) use a responder that answers on the channel thread, so a busy main thread can't delay them; the one test of the main-actor hop (`answersTheWaveOneCommandsOnTheMainActor`, now also `ping` and `modules`) keeps the hop with a 30 s read budget (design/11 §3: 10 s or more). `aReplyThatComesLateStillArrives` reproduces the failure deterministically (a reply 6 s late, without holding the main thread): red on the old 5 s budget (macos run 46460310832 on d6355e9), green after. Additive for the epics: nothing they use changed. (cost if wrong: low; test-only budgets plus one additive initializer.)
+
 ## Waiting on user
 
 Nothing yet.
