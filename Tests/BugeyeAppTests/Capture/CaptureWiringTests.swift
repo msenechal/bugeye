@@ -123,6 +123,23 @@ import Testing
         #expect(s.installed.launch.timer?.timeInterval == 3600)
     }
 
+    @Test func aPurgeTickIsSkippedWhileTheLastPurgeIsStillRunning() async throws {
+        let launch = CaptureWiring.LaunchHandles(notifications: NotificationCenter())
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let first = launch.startPurge {
+            for await _ in gate { break }
+            return 2
+        }
+        #expect(first)
+        let second = launch.startPurge { 9 }
+        #expect(!second)
+        open.yield()
+        #expect(await launch.purge?.value == 2)
+        let third = launch.startPurge { 3 }
+        #expect(third)
+        #expect(await launch.purge?.value == 3)
+    }
+
     @Test func aDisplayChangeCancelsTheSelection() async throws {
         let s = try Setup()
         s.context.runLaunchSteps()

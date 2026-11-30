@@ -42,12 +42,28 @@ enum CaptureWiring {
     @MainActor
     final class LaunchHandles {
         private let notifications: NotificationCenter
-        fileprivate(set) var purge: Task<Int, Never>?
+        /// The latest purge (at launch, or the last hourly tick that started one).
+        private(set) var purge: Task<Int, Never>?
+        private var purging = false
         fileprivate(set) var timer: Timer?
         fileprivate(set) var observer: (any NSObjectProtocol)?
 
         init(notifications: NotificationCenter) {
             self.notifications = notifications
+        }
+
+        /// Starts `work` as the current purge, unless the last one is still running (a slow disk or a large temp
+        /// folder): two purges would list and delete the same files. Returns whether it started.
+        @discardableResult
+        func startPurge(_ work: @escaping @MainActor () async -> Int) -> Bool {
+            guard !purging else { return false }
+            purging = true
+            purge = Task { @MainActor in
+                let count = await work()
+                self.purging = false
+                return count
+            }
+            return true
         }
 
         /// Stops the timer and the observer (tests; the app keeps them for its life).
@@ -119,10 +135,10 @@ enum CaptureWiring {
             shortcuts.registerAll()
             // The notifier holds posts until authorization is answered (contracts §4.4).
             for notice in shortcuts.launchNotices() { notifier.post(title: notice.title, body: notice.body) }
-            launch.purge = Task { await controller.purgeTemp(skippingKnown: false) }
-            let timer = Timer.scheduledTimer(withTimeInterval: TempJanitor.interval, repeats: true) { _ in
+            launch.startPurge { await controller.purgeTemp(skippingKnown: false) }
+            let timer = Timer.scheduledTimer(withTimeInterval: TempJanitor.interval, repeats: true) { [weak launch] _ in
                 MainActor.assumeIsolated {
-                    _ = Task { await controller.purgeTemp(skippingKnown: true) }
+                    launch?.startPurge { await controller.purgeTemp(skippingKnown: true) }
                 }
             }
             launch.timer = timer
