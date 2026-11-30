@@ -55,9 +55,17 @@ import Testing
         }
 
         let edit = try #require(context.router.quickAccessHandler(for: EditorModule.editActionID))
-        var recording = item
-        recording.kind = .recording
+        // The recording goes alone, with its own undecodable file, and gets time to post: a wrong open would post
+        // a notice naming Movie.mov (claude-review on #26).
+        let movie = dir.file("Movie.mov")
+        try Data("not a movie".utf8).write(to: movie)
+        let recording = CaptureItem(
+            id: CaptureID(), fileURL: movie, isSaved: true, kind: .recording, createdAt: Date(), pixelsPerPoint: 2)
         edit.perform(QuickAccessActionContext(actionID: EditorModule.editActionID, items: [recording], trigger: .strip))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(notifier.posts.isEmpty)
+        #expect(context.documentWindows.openCount == 0)
+
         edit.perform(
             QuickAccessActionContext(actionID: EditorModule.editActionID, items: [item], trigger: .doubleClick))
         try await waitForPosts(1)
@@ -70,6 +78,7 @@ import Testing
         context.captureEvents.publish(CaptureEvent(change: .created, item: item, origin: "capture"))
         #expect(context.router.performMenuItem(EditorModule.openLastCaptureID))
         try await waitForPosts(3)
+        try await Task.sleep(for: .milliseconds(100))  // nothing late arrives
         #expect(notifier.posts == [notice, notice, notice])
     }
 
