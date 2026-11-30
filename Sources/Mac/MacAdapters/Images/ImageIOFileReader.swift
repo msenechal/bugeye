@@ -23,7 +23,9 @@ public struct ImageIOFileReader: ImageFileReader {
         guard FileManager.default.fileExists(atPath: url.path) else { throw ImageFileError.missing(url) }
         try Task.checkCancellation()
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            // No cache: the decoded parent bitmap isn't kept alive between strips (slice 4 review I2).
+            let image = CGImageSourceCreateImageAtIndex(
+                source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
         else { throw ImageFileError.unreadable(url) }
         let range = (rows ?? 0..<image.height).clamped(to: 0..<image.height)
         // Crop first (CGImage rects are top-left origin), then draw only those rows into sRGB (§7).
@@ -42,7 +44,11 @@ public struct ImageIOFileReader: ImageFileReader {
         url.removeAllCachedResourceValues()
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
             let size = values.fileSize, let modified = values.contentModificationDate
-        else { throw ImageFileError.unreadable(url) }
+        else {
+            // Deleted since the check above: missing, not unreadable (slice 4 review M5).
+            throw FileManager.default.fileExists(atPath: url.path)
+                ? ImageFileError.unreadable(url) : ImageFileError.missing(url)
+        }
         return FileFingerprint(size: Int64(size), modified: modified)
     }
 }
