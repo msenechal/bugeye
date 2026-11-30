@@ -29,6 +29,7 @@ Trust this file and `git log` over memory.
 | 21 | done | 0daf33a | slice 3 code complete |
 | 22 | done | (see rulings) | fresh final review of slice 3: 0 Critical, 2 Important, 6 Minor; all fixed; 25 repeated runs without a failure |
 | 23–25 | done | see `git log` | branch `feat/wave1-ocr-wiring`; not compiled here, the `macos` job is the check |
+| 26 | done | (see rulings) | fresh final review of slice 4: 0 Critical, 2 Important, 5 Minor; all fixed |
 
 ## Rulings
 
@@ -80,12 +81,24 @@ Plan rulings P1–P14 are in the plan. Every later deviation is recorded here as
   - **Code:** the probe is duplicated in `MacAdaptersTests` and `BugeyeAppTests`, like the Core Text drawing helper, because `Package.swift` is contract.
 
   (cost if wrong: low; hosted CI no longer proves Vision reads text, so the Mac batch must, step 0 in PR 4.)
+- Ruling (slice 4 review I1, Important): the Core Text drawing helper in both test targets took the line's ink bounds with the drawing context, which already offsets them by the text position, and then added the baseline again. `wordBoxesLandOnTheGlyphs` would have failed on the real Mac for a test bug. It now asks `CTLineGetImageBounds(line, nil)`. A new helper test that needs no Vision (`DrawnTextTests`) was pushed first and seen failing on the hosted runner. (cost if wrong: none.)
+- Ruling (slice 4 review I2, Important): `ImageIOFileReader.pixels` creates its image with `kCGImageSourceShouldCache: false`, so the decoded parent bitmap isn't kept alive between strips. A PNG strip still decodes the image from the top on each call, so a 60,000 px scrolling capture is decoded about 30 times. Wave 1 has no capture that tall: a display-sized capture is one or two strips. Making that cheaper belongs with Wave 2's scrolling capture; it is under `Backlog:`, to be measured in the Mac batch. (cost if wrong: low in Wave 1.)
+- Ruling (slice 4 review M1–M5, Minor): all fixed:
+  - **M1:** the wiring test now proves `TextWiring` listens to `context.captureEvents`. It publishes `created`, then `moved`, then asks with the stale item, and only a store fed by that bus reads the new URL.
+  - **M2:** the Vision word-splitting test covers a decomposed accent, an emoji, a non-breaking space and a newline (checked on Linux against a copy of the splitting loop).
+  - **M3:** the Vision probe reads through `VisionTextReader` itself, with T5's settings.
+  - **M4:** `pixels` of a non-image file is tested.
+  - **M5:** a file deleted between the existence check and the resource values is `missing`.
+
+  (cost if wrong: none.)
 
 ## Waiting on
 
 - Capture's and Quick Access's wiring PRs, before PR 4 (wiring) can merge and its Mac batch can run (contracts §9).
 
 ## Backlog
+
+- (PR #15 review I2, 30 Nov 2026) `ImageIOFileReader.pixels(of:rows:)` decodes a PNG from the top for every strip: a 60,000 px scrolling capture (Wave 2) would decode it about 30 times. Measure in the Mac batch; for Wave 2, decode once into a strip cache, or use an incremental source.
 
 - (PR #5 review M2, 28 Nov 2026) `FindTests`: `emojiAndCombiningMarksCountAsOneCharacter` has no uncomposable combining mark (add `q\u{301}` found by `q`); `aMatchOfOnlySpacesInsideTheLineIsSkipped` only exercises the whitespace-query guard (the nil-box skip looks unreachable); a hand-built line with decomposed text matched by a precomposed query is untested.
 - (PR #5 review M4) A line starting with a stray combining mark (`"\u{301}ab"`) makes `matches(of: "ab")` return `0..<3`: characters that fold to nothing are absorbed at a run's start. Follows the spec's wording; at most a comment.
