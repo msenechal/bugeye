@@ -44,6 +44,8 @@ final class MovieWriter: @unchecked Sendable {
     var onFailure: ((String) -> Void)?
     private var failureReported = false
     private(set) var droppedSamples = 0
+    /// Video samples the input took: a take whose every append failed has no movie (claude-review on #22).
+    private(set) var videoSamples = 0
     /// A pause asked for before the first frame: the take starts paused at that frame (PR #13 review C1).
     private var pausedBeforeStart = false
 
@@ -108,6 +110,8 @@ final class MovieWriter: @unchecked Sendable {
                 droppedSamples += 1
                 return
             }
+            // A frame that can't be retimed doesn't start the take (claude-review on #22).
+            guard retimed(sample, to: 0) != nil else { return }
             clock.begin(at: host)
             writer.startSession(atSourceTime: .zero)
             hasStarted = true
@@ -115,7 +119,10 @@ final class MovieWriter: @unchecked Sendable {
             if pausedBeforeStart {
                 // The first frame is written at 0, then nothing until the resume.
                 pausedBeforeStart = false
-                if let copy = retimed(sample, to: 0), append(copy, to: video) { lastVideoTime = 0 }
+                if let copy = retimed(sample, to: 0), append(copy, to: video) {
+                    lastVideoTime = 0
+                    videoSamples += 1
+                }
                 clock.pause(at: host)
                 return
             }
@@ -126,7 +133,10 @@ final class MovieWriter: @unchecked Sendable {
             return
         }
         guard let copy = retimed(sample, to: time) else { return }
-        if append(copy, to: video) { lastVideoTime = time }
+        if append(copy, to: video) {
+            lastVideoTime = time
+            videoSamples += 1
+        }
     }
 
     /// Audio before the first frame, or captured in a pause, is dropped.
@@ -148,7 +158,7 @@ final class MovieWriter: @unchecked Sendable {
     /// No frame: cancels and deletes, `.noFrames`. A failed writer throws (calling `endSession` on it would
     /// raise an Objective-C exception, `design/04` §3) and leaves its fragments on disk.
     func finish(at host: Double) async throws -> Result {
-        guard hasStarted else {
+        guard hasStarted, videoSamples > 0 else {
             cancel()
             return .noFrames
         }
