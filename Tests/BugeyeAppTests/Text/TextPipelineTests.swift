@@ -8,7 +8,6 @@ import MacAdapters
 import Synchronization
 import Testing
 import TextCore
-import Vision
 
 // The real pipeline: Vision and ImageIO through TextCore's reader (OCR §8). These live here, not in
 // MacAdaptersTests, because only this test target sees TextCore (Package.swift is contract).
@@ -50,7 +49,8 @@ struct PipelineText {
             let baseline = Double(height) - top - Double(ascent)
             context.textPosition = CGPoint(x: x, y: baseline)
             CTLineDraw(line, context)
-            let ink = CTLineGetImageBounds(line, context)
+            // Relative to the line's origin (a nil context), so adding the baseline is right (slice 4 review I1).
+            let ink = CTLineGetImageBounds(line, nil)
             tops.append(Double(height) - (baseline + ink.maxY))
             bottoms.append(Double(height) - (baseline + ink.minY))
             var lineWords: [(String, Double, Double)] = []
@@ -175,23 +175,12 @@ enum VisionCapability {
         return await probe.value
     }
 
-    /// One `.accurate` request on a small blank image: true when Vision answers at all, whatever it reads.
+    /// One read through `VisionTextReader` itself (T5's settings) of a small blank image: true when Vision answers
+    /// at all, whatever it reads (slice 4 review M3).
     private static func accurateRecognitionRuns() async -> Bool {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return false }
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
-        guard let image = context.makeImage() else { return false }
-        var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        do {
-            _ = try await request.perform(on: image)
-            return true
-        } catch {
+        guard let blank = try? PixelBuffer(width: 64, height: 32, fill: RGBA8(red: 255, green: 255, blue: 255)) else {
             return false
         }
+        return (try? await VisionTextReader().recognizeText(in: blank)) != nil
     }
 }
