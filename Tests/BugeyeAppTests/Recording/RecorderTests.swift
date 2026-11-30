@@ -486,6 +486,40 @@ final class TestHostClock: Sendable {
         monitor.stop()
     }
 
+    /// claude-review on #24: a lookup from before `stop` that finishes while a newer one runs must not clear the
+    /// newer one's in-flight state (a check meanwhile would start a third). Gated, not timed (a busy runner took
+    /// 5.6 s over a timed version, macos run 46422938838).
+    @Test func aStaleLookupLeavesTheNewerOneInFlight() async {
+        let calls = Mutex(0)
+        let first = DispatchSemaphore(value: 0)
+        let second = DispatchSemaphore(value: 0)
+        let log = InputLog()
+        let results = InputLog()
+        let monitor = InputMonitor(
+            sinks: InputMonitor.Sinks(input: { input, _ in log.inputs.append(input) }),
+            frontmost: { InputMonitor.App(pid: 4242, bundleID: "com.example.notes", name: "Notes") },
+            frontWindow: { _ in
+                let n = calls.withLock { count -> Int in
+                    count += 1
+                    return count
+                }
+                _ = (n == 1 ? first : second).wait(timeout: .now() + 10)
+                return nil
+            })
+        monitor.onLookupResult = { results.inputs.append(.move(Point2D(x: 0, y: 0))) }
+        monitor.resendFocus()  // lookup 1, held
+        for _ in 0..<2000 where calls.withLock({ $0 }) < 1 { try? await Task.sleep(for: .milliseconds(5)) }
+        monitor.stop()  // lookup 1 is now stale
+        monitor.resendFocus()  // lookup 2, held
+        for _ in 0..<2000 where calls.withLock({ $0 }) < 2 { try? await Task.sleep(for: .milliseconds(5)) }
+        first.signal()  // the stale result arrives while lookup 2 runs
+        for _ in 0..<2000 where results.inputs.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(results.inputs.count == 1)
+        #expect(monitor.isLookingUp)
+        second.signal()
+        monitor.stop()
+    }
+
     /// A lookup that finishes after `stop` changes nothing.
     @Test func aLateLookupAfterStopIsDropped() async {
         let log = InputLog()
