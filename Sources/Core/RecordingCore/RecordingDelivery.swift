@@ -19,11 +19,14 @@ public final class RecordingDelivery {
         public var home: String
         /// The General pane's folder, read at delivery.
         public var saveFolder: @MainActor () -> URL
+        /// A failure that has no notice (a log line, with no path and no content).
+        public var log: @MainActor (String) -> Void
 
         public init(
             fileWriter: CaptureFileWriter, bus: CaptureEventBus, decorations: ThumbnailDecorations,
             clipboard: any ClipboardWriter, notifier: any Notifier, timelines: TimelineStore,
-            settings: any SettingsStore, home: String, saveFolder: @escaping @MainActor () -> URL
+            settings: any SettingsStore, home: String, saveFolder: @escaping @MainActor () -> URL,
+            log: @escaping @MainActor (String) -> Void = { _ in }
         ) {
             self.fileWriter = fileWriter
             self.bus = bus
@@ -34,6 +37,7 @@ public final class RecordingDelivery {
             self.settings = settings
             self.home = home
             self.saveFolder = saveFolder
+            self.log = log
         }
     }
 
@@ -85,10 +89,19 @@ public final class RecordingDelivery {
                 body: OutputStrings.folderUnavailableBody(
                     path: RecordingStrings.homeRelative(saveFolder.path, home: ports.home)))
         }
-        if output.copyToClipboard { try? ports.clipboard.write(ClipboardPayload(fileURL: placed.url)) }
+        // Neither failure is silent (claude-review on #23); neither has a notice: the clipboard's follows Capture's
+        // delivery, and nothing about the timeline is visible in Wave 1 (the user's B2).
+        if output.copyToClipboard {
+            do {
+                try ports.clipboard.write(ClipboardPayload(fileURL: placed.url))
+            } catch {
+                ports.log("clipboard failed")
+            }
+        }
         if let timeline {
             let timelines = ports.timelines
-            _ = await Task.detached { try? timelines.adopt(timeline, as: id) }.value
+            let adopted = await Task.detached { (try? timelines.adopt(timeline, as: id)) != nil }.value
+            if !adopted { ports.log("timeline not kept") }
         }
         let item = CaptureItem(
             id: id, fileURL: placed.url, isSaved: placed.saved, kind: .recording, createdAt: date,

@@ -109,6 +109,8 @@ Fresh reviewer: 1 Critical and 7 Important (6 on #23, 1 on #24), and minors.
 - #22: 1 Important, 3 Minor. The focus watcher's window lookup moved off the main thread, with a generation check (Important, `FocusWatcherTests`). A take with no appended video sample has no movie (minor 1; no test: an append can't be made to fail on synthetic samples). Not changed, rulings below: the cached complete frame (minor 2) and `queue.sync` from the main actor (minor 3).
 - #23: 1 Important, 4 Minor. Delivery waits for the timeline's consumer before moving the file (Important, `theDeliveredTimelineIsCompleteWhenTheRecordingIsAnnounced`); a timeline still being created at Stop hands nothing to delivery (minor 3); the camera is found, opened and started on the session queue (minor 4); the bar is shown only once placed (minor 5). Not changed, ruling below: fragments delivered after a stop timeout (minor 2).
 
+- Carried to #24 (minors answered on #22 and #23 threads): the focus watcher runs one lookup at a time and reruns once if a check came meanwhile (the generation now changes only at `stop`); the first frame is retimed once; a refused clipboard write and a timeline that can't be moved are logged (`clipboardAndTimelineFailuresAreLogged`), with no notice (B2).
+
 ## Rulings
 
 Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as `Ruling: <what and why> (cost if wrong: …)`.
@@ -165,6 +167,7 @@ Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as 
 - Ruling (claude-review on #22, minor 2): the last complete frame cached for a still screen holds one of the stream's 6 buffers for at most the countdown's 3 s; the stream keeps 5. (cost if wrong: low; a dropped frame during the countdown, which isn't recorded.)
 - Ruling (claude-review on #22, minor 3): `detach` and `currentFailure` take the sample queue synchronously from the main actor. Appends there never wait (an input that isn't ready drops the sample; only tests wait for the encoder), so the wait is one sample's handling. (cost if wrong: low.)
 - Ruling (claude-review on #23, minor 2): after a stop timeout the fragments are delivered without cancelling the stuck stop: cancelling deletes the movie. A move within the volume keeps the writer's open file, so a late finish still completes it. (cost if wrong: low; a take finished after 10 s may end with a partial fragment.)
+- Ruling (user, brainstorm decision B2, relayed 30 Nov): a timeline that fails to move under its capture's identity shows no notice: nothing about the timeline is visible in Wave 1. It is logged only (no path, no content). (cost if wrong: none; a later wave can add a notice.)
 - Ruling (superseded by claude-review #4 minor 2): `TimelineStore.observe` now deletes off the main actor.
 
 ## Waiting on
