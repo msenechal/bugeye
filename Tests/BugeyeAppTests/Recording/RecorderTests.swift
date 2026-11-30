@@ -257,19 +257,27 @@ enum Samples {
         let mp4 = dir.file("late.mp4")
         let blocked = ProgressBox()
         let release = DispatchSemaphore(value: 0)
-        let started = ContinuousClock.now
-        // The deadline leaves room for loading the movie on a busy runner, so the pump is reached and then stuck
-        // until the test releases it (macos run 46127213310 reached the deadline before the first sample).
-        let outcome = await MovieConverter.convert(mov, to: mp4, deadline: .seconds(1)) { value in
-            guard blocked.values.isEmpty else { return }
-            blocked.add(value)
-            _ = release.wait(timeout: .now() + 10)
-        }
-        let elapsed = ContinuousClock.now - started
+        let stuckAt = Mutex<ContinuousClock.Instant?>(nil)
+        // The deadline passes once the pump is stuck, whatever the runner's speed (macos runs 46127213310 and
+        // 46390309855 reached a timed deadline before the first sample).
+        let outcome = await MovieConverter.convert(
+            mov, to: mp4, deadline: .seconds(1),
+            progress: { value in
+                guard blocked.values.isEmpty else { return }
+                stuckAt.withLock { $0 = .now }
+                blocked.add(value)
+                _ = release.wait(timeout: .now() + 10)
+            },
+            wait: { _ in
+                for _ in 0..<2000 where blocked.values.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+            })
+        let returned = ContinuousClock.now
         release.signal()
-        #expect(elapsed < .seconds(5))
         #expect(outcome == .keptMovie(reason: "timed out"))
         #expect(!blocked.values.isEmpty)
+        let stuck = try #require(stuckAt.withLock { $0 })
+        // Returned while the pump was still stuck (it is held for 10 s).
+        #expect(returned - stuck < .seconds(5))
         #expect(FileManager.default.fileExists(atPath: mov.path))
         for _ in 0..<100 where FileManager.default.fileExists(atPath: mp4.path) {
             try await Task.sleep(for: .milliseconds(50))
