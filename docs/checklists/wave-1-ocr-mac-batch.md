@@ -37,7 +37,11 @@ The first build's Bugeye must not be running, and Screen & System Audio Recordin
 2. **The 1× display reads every label.** Move the fixture window to the 1× external display and take one area capture of it (`@1x` in the `read` line).
    Pass: the recorder (step 5) run on that capture finds `Save`, `Open Settings`, `Delete`, `Remember me`, `Send reports`, the `ghp_` token and `4242 4242 4242 4242` among its lines, and the recorder test's boxes drawn onto the capture lie on their pixels within 4 px.
 
-3. **A traceback keeps its indentation.** Run `python3 -c 'def f(): return int("x")' -c ''`-style code that raises inside a nested call in a Terminal window, capture the window, and read its text map (the recorder's JSON replayed through `TextLayout.lines`, as `RecordedFixtureTests` does).
+3. **A traceback keeps its indentation.** In a Terminal window, run a script that raises inside a nested call:
+   ```sh
+   printf 'def parse(data):\n    return int(data[0])\n\ndef main():\n    return parse(["x"])\n\nmain()\n' > /tmp/tb.py && python3 /tmp/tb.py
+   ```
+   Capture the window and read its text map (the recorder's JSON from step 5 replayed through `TextLayout.lines`, as `RecordedFixtureTests` does).
    Pass: indents match the terminal's (2 and 4 spaces), and code characters (`()`, `[]`, `"`, `:`) are exact.
 
 4. **Late results are dropped, moves restart the read.**
