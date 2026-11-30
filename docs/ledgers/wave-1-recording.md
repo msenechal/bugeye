@@ -111,6 +111,14 @@ Fresh reviewer: 1 Critical and 7 Important (6 on #23, 1 on #24), and minors.
 
 - Carried to #24 (minors answered on #22 and #23 threads): the focus watcher runs one lookup at a time and reruns once if a check came meanwhile (the generation now changes only at `stop`); the first frame is retimed once; a refused clipboard write and a timeline that can't be moved are logged (`clipboardAndTimelineFailuresAreLogged`), with no notice (B2).
 
+## Final review of PR #25 (slice 8, with Capture's and Quick Access's wiring on main)
+
+Fresh reviewer: 0 Critical, 2 Important, 7 Minor. The integration paths it traced hold (⇧⌘5 reaches Capture's selector with the recording hint and rules; gating both ways; quit always resolves; the debug command is DEBUG-only; the ▶ badge precedes `created`).
+- I1 the checklist's ⌘Q step couldn't be done (while recording the menu holds the ● entries, and Bugeye has no app menu): quitting is now an `osascript` command, with a step that quits while recording and one while finishing.
+- I2 nothing tested the real Capture ↔ Recording seam: `theRecordingHotkeyOpensCapturesSelectorWithTheRecordingHintAndEscEndsSetUp` and `aRecordingCantStartDuringAScreenshotSelection` install `CaptureWiring` with fakes beside `RecordingWiring`; `deletingARecordingDeletesItsTimeline` covers the timeline store's subscription.
+- Minor fixed: a queued selection re-checks its session before opening Capture's overlay (M1); the badge step uses ⌥⌘C, not Bugeye's own ⇧⌘3 (M4); checklist wording for I1 (and during the countdown), G2 (the border stops at the recorded display's edge) and F5 (how to get a thumbnail mid-recording) (M5); the pane id from the module (M7).
+- Minor deferred to Backlog: M2, M3, M6 and the remaining test gaps.
+
 ## Rulings
 
 Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as `Ruling: <what and why> (cost if wrong: …)`.
@@ -173,6 +181,13 @@ Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as 
 ## Waiting on
 
 ## Backlog
+
+- 2026-11-30, PR #25 review M3 (shell-owned file): `CaptureDevices.cameras()` and the bubble ask for `.continuityCamera`, and `Resources/Info.plist` has no `NSCameraUseContinuityCameraDeviceType`. The Mac batch checks whether an iPhone camera is listed; if not, the shell's owner adds the key.
+- 2026-11-30, PR #25 review M2: device discovery (`AVCaptureDevice.DiscoverySession`) runs on the main actor after each selection and bar update; cache the lists when the bar opens or refresh them off the main thread.
+- 2026-11-30, PR #25 review M6: recovery's live-take set comes from `requests`, which Stop clears, so a converting take is protected only by the 10 s quiet period (harmless at launch; the comment overstates it).
+- 2026-11-30, PR #25 review test gaps: the launch step's recovery Task isn't awaitable from tests; quit through `context.termination.shouldTerminate()` isn't driven; `RecordingWindows.handlers` never runs in tests.
+
+- 2026-11-30, CI (proposal, needs a contract amendment K2; not changed here): `linux.yml` installs `make` with `apt-get` at the start of the job, so an Ubuntu mirror outage fails the required `linux` check before any code runs (#24, runs 46422697114 twice). Proposal: use an image that already has `make` (or call `swift build` / `swift test` directly, as the Makefile does), so the job doesn't depend on the apt mirrors.
 
 - 2026-11-28, PR #16 review minor 3: a take kept after "Couldn't save the recording" would be "recovered" at the next launch with "Bugeye quit while recording". The controller (slice 6) marks such takes (e.g. `Take-<uuid>.undelivered`) and recovery skips or words them differently.
 - 2026-11-28, PR #23 review minors: the countdown's Esc by `keyDown` 53 in the test; drive the Recording pane's binding in its test; the notice's folder from `GeneralSettings.displayedFolder`; a `NoFreeName` delivery test (V24); `pixelsPerPoint` from the stream's pixel scale; the timeline's `end` at Stop's host time; §8 log details (`converted in` ms, `discarded <take>`, unknown disk); a confirm for a session already over is not shown; events raised during `execute` queued, not nested; the bubble corner reset on `.create`.
