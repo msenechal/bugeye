@@ -1,3 +1,4 @@
+import AppKit
 import BugeyeCore
 import BugeyeFeatures
 import BugeyeTestSupport
@@ -82,11 +83,32 @@ import Testing
         #expect(notifier.posts == [notice, notice, notice])
     }
 
-    @Test func theQuitPromptIsRegisteredAndAllowsQuitWithNoEditorOpen() async throws {
+    /// The quit prompt is a termination participant: with no editor open quitting goes ahead; with an edited
+    /// editor the prompt is asked and Cancel stops the quit (claude-review on #26: an empty gate also says yes).
+    @Test func theQuitPromptIsRegisteredAndAsksForAnEditedEditor() async throws {
         let dir = try TempDirectory("editor-wiring-quit")
         defer { dir.remove() }
+        _ = NSApplication.shared
         let context = AppContext.testing(home: dir.url.path, modules: [GeneralModule()] + EditorWiring.modules)
-        EditorWiring.install(context)
+        let prompts = ScriptedPrompts()
+        let manager = EditorWiring.install(context, prompts: prompts, activate: {})
+        defer { for window in manager.windows.values { window.window.close() } }
         #expect(await context.termination.shouldTerminate())
+        #expect(prompts.asked.isEmpty)
+
+        let url = dir.file("Shot.png")
+        try #require(EditorImages.encodePNG(try EditorExportTests.topRedBottomBlue(40, 30))).write(to: url)
+        let item = CaptureItem(
+            id: CaptureID(), fileURL: url, isSaved: true, kind: .screenshot, createdAt: Date(), pixelsPerPoint: 2)
+        await manager.sessions.open(item)
+        let window = try #require(manager.windows[item.id])
+        window.controller.document.apply {
+            $0.annotations.append(Annotation(shape: .step(center: Point2D(x: 5, y: 5))))
+        }
+        window.canvasDidChange()
+
+        prompts.saveAnswers = [.cancel]
+        #expect(await context.termination.shouldTerminate() == false)
+        #expect(prompts.asked == ["ask Shot.png"])
     }
 }

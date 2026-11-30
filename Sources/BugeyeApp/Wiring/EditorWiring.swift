@@ -1,3 +1,4 @@
+import AppKit
 import BugeyeCore
 import BugeyeFeatures
 import EditorCore
@@ -8,13 +9,19 @@ import EditorCore
 enum EditorWiring {
     static let modules: [any FeatureModule] = [EditorModule()]
 
-    static func install(_ context: AppContext) {
+    /// `prompts` and `activate` are the manager's (tests pass scripted prompts and a recorder). Returns the
+    /// manager, which `context` retains.
+    @discardableResult
+    static func install(
+        _ context: AppContext, prompts: any EditorPrompts = SheetPrompts(),
+        activate: @escaping @MainActor () -> Void = { NSApp.activate() }
+    ) -> EditorManager {
         let manager = EditorManager(
             environment: EditorManager.environment(
                 bus: context.captureEvents, documentWindows: context.documentWindows, writer: context.fileWriter,
                 clipboard: context.clipboard, notifier: context.notifier,
                 saveFolder: { [general = context.general] in general.folderURL }
-            ))
+            ), prompts: prompts, activate: activate)
         let lastCapture = LastCapture(bus: context.captureEvents, router: context.router)
         context.retain(manager)
         context.retain(lastCapture)
@@ -30,5 +37,6 @@ enum EditorWiring {
             perform: { [weak lastCapture] in lastCapture?.open() })
         context.router.onOpen(.screenshot) { [weak manager] item in manager?.open(item) }
         context.termination.addAsk { [weak manager] in await manager?.sessions.shouldTerminate() ?? true }
+        return manager
     }
 }
