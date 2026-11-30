@@ -8,10 +8,10 @@ Trust this file and `git log` over memory.
 
 | Slice | Branch | PR | State |
 |---|---|---|---|
-| A executor | `feat/wave1-editor-executor` | https://github.com/msenechal/bugeye/pull/7 | draft; final review done |
-| B core | `feat/wave1-editor-core` | https://github.com/msenechal/bugeye/pull/14 | draft; final review done, fix pass below |
-| C app | `feat/wave1-editor-app` | https://github.com/msenechal/bugeye/pull/18 | draft; final review done, fix pass below |
-| D wiring | `feat/wave1-editor-wiring` | https://github.com/msenechal/bugeye/pull/26 | waits for Capture's and Quick Access's wiring PRs |
+| A executor | `feat/wave1-editor-executor` | https://github.com/msenechal/bugeye/pull/7 | merged |
+| B core | `feat/wave1-editor-core` | https://github.com/msenechal/bugeye/pull/14 | merged |
+| C app | `feat/wave1-editor-app` | https://github.com/msenechal/bugeye/pull/18 | merged |
+| D wiring | `feat/wave1-editor-wiring` | https://github.com/msenechal/bugeye/pull/26 | ready; `main` (with #28 and #19) merged in |
 
 ## Tasks
 
@@ -130,7 +130,7 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 
 ## Waiting on
 
-- Capture's and Quick Access's wiring PRs, before slice D merges and before the manual pass (contracts §9).
+- The user's manual pass (`docs/checklists/wave-1-editor.md`) on #26's build, including E23's Strong 5K blur timing.
 
 ## Backlog
 
