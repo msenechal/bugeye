@@ -64,6 +64,18 @@
             }
         }
 
+        /// Stands in for a main queue serviced late under full-suite load (design/11 §3): the reply comes 6 s after
+        /// the command, without holding the main thread. PR #30's first macos run lost exactly this race.
+        @Test func aReplyThatComesLateStillArrives() throws {
+            let channel = DebugChannel(path: path) { line in
+                Thread.sleep(forTimeInterval: 6)
+                return line == "ping" ? "pong" : "?"
+            }
+            try channel.start()
+            defer { channel.stop() }
+            #expect(try ask(["ping"]) == ["pong"])
+        }
+
         @Test func answersPingAndModules() async throws {
             let channel = DebugChannel(path: path, handler: await shell().handler)
             try channel.start()

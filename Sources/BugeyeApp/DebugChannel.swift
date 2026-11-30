@@ -13,13 +13,20 @@
         }
 
         private let path: String
-        private let handler: DebugCommandHandler
+        /// Answers one line. Called on the channel's own thread, one line at a time.
+        private let respond: @Sendable (String) -> String
         private let listener = Mutex<Int32>(-1)
         private let stopped = Mutex(false)
 
-        init(path: String, handler: DebugCommandHandler) {
+        /// The app's channel: every command hops to the main actor (contracts K23).
+        convenience init(path: String, handler: DebugCommandHandler) {
+            self.init(path: path, respond: { line in Self.respondOnMain(line, handler: handler) })
+        }
+
+        /// Any responder; tests of the transport pass one that doesn't need the main thread.
+        init(path: String, respond: @escaping @Sendable (String) -> String) {
             self.path = path
-            self.handler = handler
+            self.respond = respond
         }
 
         func start() throws {
@@ -95,7 +102,7 @@
                 while let newline = pending.firstIndex(of: UInt8(ascii: "\n")) {
                     let line = String(decoding: pending[..<newline], as: UTF8.self)
                     pending.removeSubrange(...newline)
-                    let reply = Array((respondOnMain(line) + "\n").utf8)
+                    let reply = Array((respond(line) + "\n").utf8)
                     let written = reply.withUnsafeBytes { write(client, $0.baseAddress, $0.count) }
                     guard written == reply.count else { return }
                 }
@@ -105,9 +112,8 @@
 
         /// Hops to the main actor for each command. Only the channel's own thread calls this, never the main thread
         /// (which would deadlock).
-        private func respondOnMain(_ line: String) -> String {
-            let handler = self.handler
-            return DispatchQueue.main.sync { MainActor.assumeIsolated { handler.respond(to: line) } }
+        private static func respondOnMain(_ line: String, handler: DebugCommandHandler) -> String {
+            DispatchQueue.main.sync { MainActor.assumeIsolated { handler.respond(to: line) } }
         }
 
         private static func posixError(_ code: Int32) -> POSIXError {
