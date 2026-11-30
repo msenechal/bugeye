@@ -174,6 +174,8 @@ Plan rulings P1–P8 are in the plan. Every later deviation is recorded here as 
 
 ## Backlog
 
+- 2026-11-30, CI (proposal, needs a contract amendment K2; not changed here): `linux.yml` installs `make` with `apt-get` at the start of the job, so an Ubuntu mirror outage fails the required `linux` check before any code runs (#24, runs 46422697114 twice). Proposal: use an image that already has `make` (or call `swift build` / `swift test` directly, as the Makefile does), so the job doesn't depend on the apt mirrors.
+
 - 2026-11-28, PR #16 review minor 3: a take kept after "Couldn't save the recording" would be "recovered" at the next launch with "Bugeye quit while recording". The controller (slice 6) marks such takes (e.g. `Take-<uuid>.undelivered`) and recovery skips or words them differently.
 - 2026-11-28, PR #23 review minors: the countdown's Esc by `keyDown` 53 in the test; drive the Recording pane's binding in its test; the notice's folder from `GeneralSettings.displayedFolder`; a `NoFreeName` delivery test (V24); `pixelsPerPoint` from the stream's pixel scale; the timeline's `end` at Stop's host time; §8 log details (`converted in` ms, `discarded <take>`, unknown disk); a confirm for a session already over is not shown; events raised during `execute` queued, not nested; the bubble corner reset on `.create`.
 - 2026-11-28, PR #25 review minors: the wiring tests drive quit through `context.termination` and recovery's delete list, quiet period and timeline move.
