@@ -98,6 +98,8 @@ Slice 5 (wiring), final review of PR #28 (fresh reviewer): 0 Critical, 2 Importa
 
 - Ruling (the user's ruling of 29 Nov 2026, relayed by the parent session): the adapter tests that need Screen Recording, a real freeze of every display at its own scale and a real window capture at full scale with its shadow on transparency, now exist in `Tests/BugeyeAppTests/Capture/ScreenRecordingAdapterTests.swift`. They gate on a one-time `CGPreflightScreenCaptureAccess` probe: on hosted CI they report as not run with the reason, never as passed; in the Mac batch (§9.4.1–9.4.2) they run in full. They sit in `BugeyeAppTests` because `MacAdaptersTests` can't see `CaptureCore` (`WindowShadow`). (cost if wrong: low; until the batch they're unverified, like any Mac-only check.)
 
+- Finding (macos run 46326250358, 29–30 Nov 2026): on GitHub's hosted Mac (`xcode-27` image) the probe passed: `CGPreflightScreenCaptureAccess()` is true for the test process, so `ScreenRecordingAdapterTests` ran for real and passed: a real ScreenCaptureKit freeze of every display at its own scale, a single-display freeze, and a real window capture at full scale with its shadow on transparency. Hosted CI therefore covers Mac batch §9.4.1 and §9.4.2 on the runner's display; the batch still runs them on the user's Retina screen and 1× external monitor, which the runner can't stand in for. (cost if wrong: none; the probe decides each run.)
+
 ## Waiting on user
 
 - The Mac batch on the wiring PR (`needs-mac-check`, contracts §9): needs the user's Mac, after #6, #20, #21 and #27 are on `main`.
