@@ -28,6 +28,8 @@ import Testing
         expected.click(.left, at: Point2D(x: 50, y: 20), time: 100)
         #expect(overlay.rings == expected)
         #expect(overlay.isAnimating)
+        // Shown: in the stream as one exception window (claude-review on #24).
+        #expect(overlay.windowIDs.count == 1)
         clock.now = 100 + ClickRings.duration / 2
         overlay.frame()
         #expect(overlay.isAnimating)
@@ -44,13 +46,32 @@ import Testing
 
     @Test func keysFollowTheShowAllKeysRuleAndRepeatsAreIgnored() {
         let clock = Clock()
-        let overlay = RecordingOverlay(measurer: FakeTextMeasurer(), primaryHeight: { 1000 }, now: { clock.now })
+        let overlay = RecordingOverlay(
+            measurer: FakeTextMeasurer(), primaryHeight: { 1000 }, now: { clock.now }, isSecureInput: { false })
         overlay.start(area: CGRect(x: 0, y: 0, width: 400, height: 300), clicks: false, keys: true, showAllKeys: false)
         overlay.key(KeyPress(keyCode: 0, characters: "a", modifiers: []))
         #expect(!overlay.isAnimating)
         overlay.key(KeyPress(keyCode: 1, characters: "s", modifiers: [.cmd], isRepeat: true))
         #expect(!overlay.isAnimating)
         overlay.key(KeyPress(keyCode: 1, characters: "s", modifiers: [.cmd]))
+        #expect(overlay.isAnimating)
+        overlay.stop()
+    }
+
+    /// claude-review on #24: while a secure field has the keyboard, the badge shows nothing, even with "Show all
+    /// keystrokes" on, so a password can't reach the video.
+    @Test func nothingIsShownWhileSecureInputIsOn() {
+        let clock = Clock()
+        final class Secure { var on = true }
+        let secure = Secure()
+        let overlay = RecordingOverlay(
+            measurer: FakeTextMeasurer(), primaryHeight: { 1000 }, now: { clock.now }, isSecureInput: { secure.on })
+        overlay.start(area: CGRect(x: 0, y: 0, width: 400, height: 300), clicks: false, keys: true, showAllKeys: true)
+        overlay.key(KeyPress(keyCode: 0, characters: "a", modifiers: []))
+        overlay.key(KeyPress(keyCode: 1, characters: "s", modifiers: [.cmd]))
+        #expect(!overlay.isAnimating)
+        secure.on = false
+        overlay.key(KeyPress(keyCode: 0, characters: "a", modifiers: []))
         #expect(overlay.isAnimating)
         overlay.stop()
     }

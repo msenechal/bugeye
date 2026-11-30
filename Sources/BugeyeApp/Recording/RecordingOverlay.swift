@@ -1,5 +1,6 @@
 import AppKit
 import BugeyeCore
+import Carbon.HIToolbox
 import MacAdapters
 import RecordingCore
 
@@ -19,16 +20,22 @@ final class RecordingOverlay: OverlayPresenting {
     private var origin: CGPoint = .zero
     private let primaryHeight: @MainActor () -> CGFloat
     private let now: @MainActor () -> Double
+    /// Whether a secure text field has the keyboard (macOS secure event input). While it does, the badge shows
+    /// nothing: with "Show all keystrokes" on, the badge would draw what is typed into a password field
+    /// (claude-review on #24; CLAUDE.md "Never store typed text").
+    private let isSecureInput: @MainActor () -> Bool
 
     init(
         measurer: any TextMeasuring = CoreTextMeasurer(),
         primaryHeight: @escaping @MainActor () -> CGFloat = { NSScreen.screens.first?.frame.height ?? 0 },
-        now: @escaping @MainActor () -> Double = { ProcessInfo.processInfo.systemUptime }
+        now: @escaping @MainActor () -> Double = { ProcessInfo.processInfo.systemUptime },
+        isSecureInput: @escaping @MainActor () -> Bool = { IsSecureEventInputEnabled() }
     ) {
         view = OverlayView(measurer: measurer)
         window = OverlayWindow(view: view)
         self.primaryHeight = primaryHeight
         self.now = now
+        self.isSecureInput = isSecureInput
     }
 
     isolated deinit {
@@ -59,7 +66,7 @@ final class RecordingOverlay: OverlayPresenting {
     }
 
     func key(_ press: KeyPress) {
-        guard keys, !press.isRepeat,
+        guard keys, !press.isRepeat, !isSecureInput(),
             let label = KeystrokeFormatter.label(
                 keyCode: press.keyCode, characters: press.characters, modifiers: press.modifiers,
                 showAllKeys: showAllKeys)
