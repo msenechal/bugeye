@@ -124,7 +124,7 @@ final class FakeSurfaces: RecordingSurfaces {
 
         init(
             selection: SelectionResult = .display(DisplayID(1)), convertOutcome: MovieConverter.Outcome? = nil,
-            stopDeadline: Duration = .seconds(10)
+            stopDeadline: Duration = .seconds(10), countdownInterval: TimeInterval = 3600
         ) throws {
             home = try TempDirectory("home")
             let settings = InMemorySettingsStore([
@@ -154,7 +154,10 @@ final class FakeSurfaces: RecordingSurfaces {
                             ? (CGRect(x: -1512, y: -300, width: 1512, height: 982), 2)
                             : (CGRect(x: 0, y: 0, width: 1512, height: 982), 2)
                     },
-                    primaryHeight: { 982 }, stopDeadline: stopDeadline))
+                    primaryHeight: { 982 }, stopDeadline: stopDeadline,
+                    // The tests tick the countdown themselves: the real timer must not tick as well (main's macos
+                    // run 46453487865 went live during a slow wait, so the test's own ticks did nothing).
+                    countdownInterval: countdownInterval))
         }
     }
 
@@ -274,6 +277,22 @@ final class FakeSurfaces: RecordingSurfaces {
         let lastCancel = try #require(calls.lastIndex(of: "cancel"))
         #expect(lastCancel > prepared)
         #expect(rig.controller.flow.state == .idle)
+    }
+
+    /// The countdown timer alone takes the take live: what made `windowMoves…` fail on main when its waits ran
+    /// long (the timer ticked three times before the test's own ticks).
+    @Test func theCountdownTimerTakesTheRecordingLiveOnItsOwn() async throws {
+        let rig = try Rig(countdownInterval: 0.01)
+        defer { rig.home.remove() }
+        rig.controller.toggle()
+        await settle { rig.surfaces.calls.contains("bar") }
+        rig.controller.bar(.record)
+        await settle { if case .recording = rig.controller.flow.state { true } else { false } }
+        guard case .recording = rig.controller.flow.state else {
+            Issue.record("not live: \(rig.controller.flow.state)")
+            return
+        }
+        #expect(rig.surfaces.calls.contains("countdown 1"))
     }
 
     /// PR #23 review I1: a window's move during the countdown keeps the border dashed; a stale session's moves
