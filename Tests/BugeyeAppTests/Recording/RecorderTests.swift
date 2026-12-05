@@ -285,6 +285,42 @@ enum Samples {
         #expect(!FileManager.default.fileExists(atPath: mp4.path))
     }
 
+    /// main f655dcd and probe run 47520786660: a missed deadline cancelled the reader while the audio pump was
+    /// inside `copyNextSampleBuffer` (EXC_BAD_ACCESS on `convert.audio`, after this test had passed). The reader and
+    /// writer may be cancelled only once both pumps have stopped.
+    @Test func anAbortCancelsOnlyAfterBothPumpsStopped() async throws {
+        let dir = try TempDirectory()
+        defer { dir.remove() }
+        let mov = try await Samples.movie(in: dir)
+        let mp4 = dir.file("late.mp4")
+        let blocked = ProgressBox()
+        let release = DispatchSemaphore(value: 0)
+        let events = Mutex<[String]>([])
+        let outcome = await MovieConverter.convert(
+            mov, to: mp4, deadline: .seconds(1),
+            progress: { value in
+                guard blocked.values.isEmpty else { return }
+                blocked.add(value)
+                _ = release.wait(timeout: .now() + 10)
+            },
+            wait: { _ in
+                for _ in 0..<2000 where blocked.values.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+            },
+            trace: { event in events.withLock { $0.append(event) } })
+        #expect(outcome == .keptMovie(reason: "timed out"))
+        // Hold the video pump a little longer: an abort that cancels at once does it now, mid-pump.
+        try await Task.sleep(for: .milliseconds(300))
+        release.signal()
+        for _ in 0..<200 where !events.withLock({ $0.contains("cancelled") }) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let trace = events.withLock { $0 }
+        let cancelled = try #require(trace.firstIndex(of: "cancelled"), "\(trace)")
+        let video = try #require(trace.firstIndex(of: "video ended"), "\(trace)")
+        let audio = try #require(trace.firstIndex(of: "audio ended"), "\(trace)")
+        #expect(cancelled > video && cancelled > audio, "\(trace)")
+    }
+
     @Test func theFirstFrameIsAPreviewAtMost480Wide() async throws {
         let dir = try TempDirectory()
         defer { dir.remove() }

@@ -24,9 +24,10 @@ enum MovieConverter {
     /// the deadline test doesn't depend on the runner's speed.
     static func convert(
         _ movie: URL, to output: URL, deadline: Duration, progress: @escaping @Sendable (Double) -> Void = { _ in },
-        wait: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        wait: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        trace: @escaping @Sendable (String) -> Void = { _ in }
     ) async -> Outcome {
-        let job = Job(movie: movie, output: output, progress: progress)
+        let job = Job(movie: movie, output: output, progress: progress, trace: trace)
         let first = FirstResult()
         let outcome = await withCheckedContinuation { (continuation: CheckedContinuation<Outcome, Never>) in
             first.set(continuation)
@@ -78,6 +79,8 @@ enum MovieConverter {
         let movie: URL
         let output: URL
         let progress: @Sendable (Double) -> Void
+        /// Test seam: "<label> ended" when a pump stops, "cancelled" when the reader and writer are cancelled.
+        let trace: @Sendable (String) -> Void
         private struct State {
             var reader: UncheckedBox<AVAssetReader>?
             var writer: UncheckedBox<AVAssetWriter>?
@@ -85,10 +88,14 @@ enum MovieConverter {
         }
         private let state = Mutex(State())
 
-        init(movie: URL, output: URL, progress: @escaping @Sendable (Double) -> Void) {
+        init(
+            movie: URL, output: URL, progress: @escaping @Sendable (Double) -> Void,
+            trace: @escaping @Sendable (String) -> Void
+        ) {
             self.movie = movie
             self.output = output
             self.progress = progress
+            self.trace = trace
         }
 
         func abort() {
@@ -96,6 +103,7 @@ enum MovieConverter {
                 state.aborted = true
                 return (state.reader, state.writer)
             }
+            if reader != nil || writer != nil { trace("cancelled") }
             reader?.value.cancelReading()
             writer?.value.cancelWriting()
         }
@@ -191,9 +199,12 @@ enum MovieConverter {
                 }
                 if changed { progress(Double(value) / 100) }
             }
-            async let videoDone: Void = Self.pump(videoOut, into: videoIn, label: "video", onTime: onTime)
+            let trace = trace
+            async let videoDone: Void = Self.pump(
+                videoOut, into: videoIn, label: "video", onTime: onTime, trace: trace)
             if let (mix, audioIn) = audioPair {
-                async let audioDone: Void = Self.pump(mix, into: audioIn, label: "audio", onTime: { _ in })
+                async let audioDone: Void = Self.pump(
+                    mix, into: audioIn, label: "audio", onTime: { _ in }, trace: trace)
                 _ = await (videoDone, audioDone)
             } else {
                 await videoDone
@@ -217,7 +228,7 @@ enum MovieConverter {
         /// so the other pump can't wait forever.
         private static func pump(
             _ output: AVAssetReaderOutput, into input: AVAssetWriterInput, label: String,
-            onTime: @escaping @Sendable (Double) -> Void
+            onTime: @escaping @Sendable (Double) -> Void, trace: @escaping @Sendable (String) -> Void
         ) async {
             let queue = DispatchQueue(label: "dev.msenechal.bugeye.convert.\(label)")
             let output = UncheckedBox(output)
@@ -229,6 +240,7 @@ enum MovieConverter {
                     guard !done.withLock({ $0 }) else { return }
                     func finish() {
                         done.withLock { $0 = true }
+                        trace("\(label) ended")
                         input.value.markAsFinished()
                         continuation.resume()
                     }
