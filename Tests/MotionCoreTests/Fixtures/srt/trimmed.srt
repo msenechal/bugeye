@@ -1,0 +1,16 @@
+1
+00:00:01,000 --> 00:00:03,500
+Hello world.
+
+2
+00:00:04,000 --> 00:00:08,250
+Now we open the settings and pick
+a new theme for the editor.
+
+3
+00:00:09,200 --> 00:00:12,001
+Press ⌘S to save.
+
+4
+00:00:13,000 --> 00:00:14,000
+Clipped by the trim's end.

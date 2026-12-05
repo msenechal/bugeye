@@ -12,6 +12,7 @@ Trust this file and `git log` over memory.
 | 2–4 | done | 860797d | test support, `ZoomRules`, `PointerPath`, `ZoomInputs`, `FastMotion`; seen failing on the missing names |
 | 5 | done | 0985655 | `ZoomPlanner`; step tests seen failing on the missing names; goldens recorded and checked by hand (see rulings) |
 | 6–7 | done | see `git log` | `CameraPath`, Add Zoom; see the ruling on test order |
+| 8–13 | done | b67ac15 | captions (PR 2, `feat/wave2-motion-captions`, stacked on PR 1); every test file seen failing on the missing names first; then 2 tests failed on the code, see rulings |
 
 ## Rulings
 
@@ -32,12 +33,22 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 - Ruling (final review I2, Important): a break at the click's own millisecond is "after" it (P5), so the cluster is dropped instead of starting at the break. (cost if wrong: low; such a click gets no automatic zoom.)
 - Ruling (final review I3, Important): P8 revised: an empty `pointSize` plans nothing and Add Zoom returns nil, since `normalized()` clamps focus to the empty point size anyway; the contract fills `pointSize`. The composer (PR 3) still draws the frame whole. (cost if wrong: low.)
 - Ruling (final review M1, M4): the continuity check excepts only `pause` lines; Add Zoom refuses a non-finite duration. M2 (the order test can't fail), M3 (linear scans in `range()`, fine at 0.3 s an hour) and M5 (following before the first sample pulls toward the centre) are minor and go to `Backlog`.
+- Ruling (PR 2): the 30-sentence line-break table's expected values come from an independent Python script of §5.5's score (not from the Swift code); three hand-guessed score-term cases were wrong and were replaced by cases built so each term alone decides (`eachScoreTermDecides`). (cost if wrong: none.)
+- Ruling (PR 2): any `focus` line naming a different app than the last one, the first included, makes the next caption carry ` in <name>` (`withoutAnEarlierFocusLineTheFirstCaptionHasNoApp` failed on a first version that skipped the first focus line after a caption). A caption with no earlier `focus` line has no suffix (P11). (cost if wrong: low.)
+- Ruling (PR 2): the privacy test builds the Wave 1 privacy timeline's events with the shortcuts a second apart, so every action cue survives Z16's cut; with TimelinePrivacyTests' 50 ms spacing only the last shortcut's cue would remain. (cost if wrong: none.)
+- Ruling (PR #43 final review I1, Important): Z20 pushes no longer chain. When a pushed start would pass the span's last word end + linger, or leave no room before the end, the span joins the previous cue if the joined text fits 84 characters. Twenty one-word spans 0.15 s apart used to drift 1.6 s late and lose 12 cues; a 500-seed random-span test (1–3 words a span) now checks no cue under 0.3 s, no overlap, `normalized()` drops none, every word is in a cue, and the cue holding a span's last word starts by that word's end + linger. The final clamp now only moves a start earlier and compares with a 1e-9 slack (a float-short 0.3 s cue was pushed later). (cost if wrong: low; a burst of tiny spans reads as one cue.)
+- Ruling (PR #43 final review I2, Important): the app suffix goes on the first action cue that survives the cut in each app epoch, so a dropped first cue no longer takes the app name with it; repeats merge only within one epoch. (cost if wrong: none.)
+- Ruling (PR #43 final review M1): caption whitespace collapses per Unicode scalar, keeping a combining mark after a space, as the contract's `captionText` does. M2 (sentence end hidden by an empty word or a closing quote), M3 (the fallback may drop text after a short first word; spec-literal) and M4 (test notes) go to `Backlog`.
 
 ## Waiting on user
 
 Nothing.
 
 ## Backlog
+
+- PR #43 final review M2: `CaptionDrafter`'s sentence-end and comma checks read only `w[i−1]`; an empty word or `done.)` hides them.
+- PR #43 final review M3: the line-break fallback after a short first word ("hi" + a 50-character word) shows 2 + 41 characters; the first 42 would show more. Spec-literal today.
+- PR #43 final review M4: no test for a focus line between merged repeats beyond the epoch test, nor an event exactly at `duration`.
 
 - PR #40 final review M2: add a test comparing `CameraPath`'s samples with its exact evaluation, so a follow regression shows.
 - PR #40 final review M3: `ZoomPlanner.range` filters breaks and walks fast intervals linearly; use `Sorted`.
