@@ -35,7 +35,7 @@ ownership:
 # macOS only from here on.
 
 icon:
-	swift run -c release BugeyeIconTool build/icon
+	swift run -c release --scratch-path=.build/release-scratch BugeyeIconTool build/icon
 
 bundle:
 	scripts/bundle.sh
