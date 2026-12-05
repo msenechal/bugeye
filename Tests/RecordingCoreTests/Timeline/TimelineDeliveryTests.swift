@@ -169,9 +169,11 @@ import Testing
         try Data().write(to: temp)
         let relocated = ExportOutput(
             file: moved, sidecar: nil, duration: out.duration, pixelSize: out.pixelSize, preview: nil)
-        await #expect(throws: TimelineDelivery.Failure.self) {
+        let failure = await #expect(throws: TimelineDelivery.Failure.self) {
             try await delivery().deliver(relocated, format: gif, source: source, sourcePixelWidth: 2880)
         }
+        #expect(failure?.description.isEmpty == false)
+        #expect(failure?.description.hasSuffix(".") == true)
         #expect(recorder.events.isEmpty)
         #expect(clipboard.written.isEmpty)
         #expect(FileManager.default.fileExists(atPath: moved.path))
@@ -191,5 +193,21 @@ import Testing
         let item = try await delivery().deliver(
             try output("Recording 1.gif", width: 480), format: gif, source: source, sourcePixelWidth: 0)
         #expect(item.pixelsPerPoint == 2)
+    }
+
+    /// Final review of #39, M2: the writer refuses the save folder (no free name) after A7 put the source's
+    /// attributes on the output; the temp folder then gets a new capture with them.
+    @Test func aSaveFolderFullOfNamesFallsBackWithTheNewIdentityAndProvenance() async throws {
+        try Data().write(to: save.appendingPathComponent("Recording 1.gif"))
+        for n in 2...CaptureFileWriter.maxNameAttempts {
+            try Data().write(to: save.appendingPathComponent("Recording 1 (\(n)).gif"))
+        }
+        let item = try await delivery().deliver(
+            try output("Recording 1.gif"), format: gif, source: source, sourcePixelWidth: 2880)
+        #expect(!item.isSaved)
+        #expect(notifier.posts.map(\.title) == ["Couldn't save to folder"])
+        #expect(
+            try metadata.value(CaptureFileWriter.identityAttribute, at: item.fileURL) == Data(item.id.description.utf8))
+        #expect(try metadata.value("dev.msenechal.bugeye.provenance", at: item.fileURL) == Data("app".utf8))
     }
 }

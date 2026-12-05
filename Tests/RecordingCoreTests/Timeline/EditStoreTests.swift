@@ -181,5 +181,67 @@ final class LogLines: Sendable {
 
     @Test func removingStaleFoldersWithoutATempFolderDoesNothing() {
         EditStore.removeStaleExportFolders(home: home.url.path, now: Date())
+        #expect(!FileManager.default.fileExists(atPath: CaptureFolders.temp(home: home.url.path).path))
+    }
+}
+
+/// Final review of #39: L16 with a write in flight when `deleted` arrives.
+@Suite struct EditStoreDeletionRaceTests {
+    @Test func aWriteInFlightWhenDeletedLeavesNoFile() async throws {
+        let home = try TempDirectory("edit-store-race")
+        let store = EditStore(home: home.url.path)
+        let edit = timelineDocument()
+        let transcript = SpeechTranscript(words: [SpokenWord(text: "Hi", range: MediaRange(start: 0, end: 1))])
+        store.beforeRename = { (url: URL) in
+            // Deleted while this write is between its temp file and its rename.
+            if url.lastPathComponent.hasSuffix(".edit.json") { store.markDeleted(edit.capture) }
+        }
+        _ = await store.save(edit)
+        await store.saveTranscript(transcript, for: edit.capture)
+        #expect(await store.waitForIdle())
+        let support = CaptureFolders.applicationSupport(home: home.url.path)
+        for folder in ["Edits", "Transcripts"] {
+            let names =
+                (try? FileManager.default.contentsOfDirectory(
+                    atPath: support.appendingPathComponent(folder).path)) ?? []
+            #expect(names.isEmpty, "\(folder): \(names)")
+        }
+    }
+
+    @Test func concurrentWritesAndADeleteLeaveNoFile() async throws {
+        for _ in 0..<100 {
+            let home = try TempDirectory("edit-store-race")
+            let store = EditStore(home: home.url.path)
+            let edit = timelineDocument()
+            let transcript = SpeechTranscript(words: [])
+            let save = Task.detached { _ = await store.save(edit) }
+            let cache = Task.detached { await store.saveTranscript(transcript, for: edit.capture) }
+            await Task.yield()
+            store.markDeleted(edit.capture)
+            await save.value
+            await cache.value
+            #expect(await store.waitForIdle())
+            #expect(!FileManager.default.fileExists(atPath: store.editURL(for: edit.capture).path))
+            #expect(!FileManager.default.fileExists(atPath: store.transcriptURL(for: edit.capture).path))
+        }
+    }
+
+    @Test func aDeletedCaptureReadsAsNone() async throws {
+        let home = try TempDirectory("edit-store-race")
+        let store = EditStore(home: home.url.path)
+        let edit = timelineDocument()
+        _ = await store.save(edit)
+        store.markDeleted(edit.capture)
+        #expect(await store.loadEdit(edit.capture) == nil)
+    }
+
+    @Test func aFailingSaveReportsAnErrno() async throws {
+        let home = try TempDirectory("edit-store-race")
+        let store = EditStore(home: home.url.path)
+        let support = CaptureFolders.applicationSupport(home: home.url.path)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try Data().write(to: support.appendingPathComponent("Edits"))
+        let outcome = await store.save(timelineDocument())
+        #expect(outcome == .failed(EEXIST) || outcome == .failed(ENOTDIR))
     }
 }
