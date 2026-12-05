@@ -15,7 +15,7 @@ enum TimelineWiring {
 
     static func install(_ context: AppContext, captions: any CaptionPreparing) {
         let logger = Logger(subsystem: CaptureFolders.bundleID, category: "timeline")
-        let log: @Sendable (String) -> Void = { line in logger.info("\(line, privacy: .public)") }
+        let log: @Sendable (String) -> Void = { line in logger.notice("\(line, privacy: .public)") }
         let store = EditStore(home: context.home, log: log)
         let delivery = TimelineDelivery(
             ports: TimelineDelivery.Ports(
@@ -61,7 +61,8 @@ enum TimelineWiring {
         #if DEBUG
             DebugTimelineCommands.register(context.debugCommands, sessions: sessions)
         #endif
-        Task { await sessions.removeStaleExportFolders() }
+        // At launch, not at install, so building the services (as AppServicesTests do) touches no files (L26).
+        context.onLaunch { [weak sessions] in Task { await sessions?.removeStaleExportFolders() } }
         context.retain(sessions)
         context.retain(windows)
     }

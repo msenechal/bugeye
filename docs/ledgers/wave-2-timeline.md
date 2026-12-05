@@ -70,6 +70,10 @@ Copied from the contracts ledger (Wave 1 K39):
 
 - Ruling: the wiring's `previewSize` is `ExportBudget.previewSize(viewPixels:source:)`, the pure function `PreviewComposition.renderSize` forwards to (export §4 says so): `PreviewComposition` is main-actor isolated and the port is `@Sendable`. (cost if wrong: none.)
 
+- Ruling (final review of #53): timeline log lines are `.notice` (as captions'), so `log show` finds them; file names are logged `.public` like captions' lines (Recording's are `.private`), because the checklists read them; never caption text. (cost if wrong: low: file names in the unified log.)
+- Ruling (final review of #53): the stale `Export-*` sweep runs at launch (`context.onLaunch`), not inside `install`, so building the services in tests touches no files. (cost if wrong: none.)
+- Ruling (final review of #53, 12): `finish()` drops loads in flight, and a load whose entry was dropped opens nothing, so quitting can't open a window. (cost if wrong: none.)
+
 ## Waiting on user
 
 - The Mac batch (spec §9 item 4, with `BUGEYE_REQUIRE_ENCODER=1`) and the manual pass (`docs/checklists/wave-2-timeline.md`) on the wiring PR.

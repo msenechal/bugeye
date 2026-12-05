@@ -66,6 +66,8 @@ import Testing
     @Test(.enabled(EncoderProbe.noH264) { await EncoderProbe.shouldRun(.h264) })
     func anMP4ExportOfATrimWithAZoomIsANewCaptureOfTheTrimsLength() async throws {
         let rig = try await rig()
+        defer { rig.dir.remove() }
+        let recorder = CaptureEventRecorder(rig.bus)
         await rig.sessions.open(rig.item).value
         let session = try #require(rig.sessions.session(rig.item.id))
         #expect(session.document.geometry.pixelSize == Size2D(width: 320, height: 200))
@@ -81,19 +83,33 @@ import Testing
         #expect(identity != nil && identity != Data(rig.item.id.description.utf8))
         #expect(
             try rig.metadata.value("dev.msenechal.bugeye.provenance", at: file) == Data("{\"app\":\"Fixture\"}".utf8))
+        // `created` names the same new capture (final review of #53, 5); the zoom itself is checked in Mac batch 4.2.
+        let created = try #require(recorder.events.last { $0.change == .created && $0.origin == "timeline" })
+        #expect(identity == Data(created.item.id.description.utf8))
+        #expect(created.item.kind == .recording)
+        #expect(created.item.fileURL.lastPathComponent == "Recording 1 (edited).mp4")
         session.windowDidClose()
+        await rig.sessions.finish()
     }
 
     @Test(.enabled(EncoderProbe.noH264) { await EncoderProbe.shouldRun(.h264) })
     func quickAccessExportGifIsTheWholeRecordingAsANewCapture() async throws {
         let rig = try await rig()
+        defer { rig.dir.remove() }
+        let recorder = CaptureEventRecorder(rig.bus)
         await rig.sessions.quickGif.perform(rig.item).value
         #expect(rig.sessions.lastExport == "Recording 1.gif")
         let file = rig.save.appendingPathComponent("Recording 1.gif")
         let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
         #expect(CGImageSourceGetCount(source) == 30)
+        // 480 px is the default width; a 320 px source is never upscaled (final review of #53, 6).
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        #expect(properties?[kCGImagePropertyPixelWidth] as? Int == 320)
+        let created = try #require(recorder.events.last { $0.change == .created && $0.origin == "timeline" })
+        #expect(created.item.kind == .gif)
         let identity = try rig.metadata.value(CaptureFileWriter.identityAttribute, at: file)
-        #expect(identity != nil && identity != Data(rig.item.id.description.utf8))
+        #expect(identity == Data(created.item.id.description.utf8))
+        #expect(identity != Data(rig.item.id.description.utf8))
         #expect(!FileManager.default.fileExists(atPath: rig.sessions.ports.store.editURL(for: rig.item.id).path))
     }
 }

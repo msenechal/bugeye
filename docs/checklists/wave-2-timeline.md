@@ -9,7 +9,7 @@ This pass checks the recording timeline window on your Mac: opening it, the prev
    ```sh
    cd ~/path/to/bugeye
    git fetch origin && git checkout feat/wave2-timeline-wiring && git pull
-   make install
+   make install          # a release build is fine here; the Mac batch (docs/checklists/wave-2-timeline-mac-batch.md) uses the debug build
    ```
 3. Record three real 1–3 minute demos of your own work with ⇧⌘5, Mic on, **speaking** as you go and clicking normally. Record one on the built-in Retina display and, if you can, one on a 1× external display (test J).
 4. Keep a fourth short recording you never open in the window (test G6).
@@ -38,7 +38,7 @@ ls -l ~/Library/Application\ Support/dev.msenechal.bugeye/Edits         # one <i
 ls -l ~/Library/Application\ Support/dev.msenechal.bugeye/Transcripts
 ls -l ~/Pictures/Bugeye                                                   # exports
 xattr -l ~/Pictures/Bugeye/<file>                                         # dev.msenechal.bugeye.* on exports
-log show --last 10m --predicate 'subsystem == "dev.msenechal.bugeye" && (category == "timeline" || category == "captions" || category == "export")'
+log show --last 10m --info --predicate 'subsystem == "dev.msenechal.bugeye" && (category == "timeline" || category == "captions" || category == "export")'
 ```
 
 ## A. Opening
@@ -76,7 +76,7 @@ log show --last 10m --predicate 'subsystem == "dev.msenechal.bugeye" && (categor
 
 1. Watch the status line while captions arrive. **Expected:** stage lines, then one notice line.
 2. Click a caption, edit its text, press Return. **Expected:** the counter `<n>/84`, the new text in the block and the preview.
-3. Drag and resize a caption (never under 0.3 s). C at a free spot, then Esc without typing. **Expected:** the empty caption disappears.
+3. Drag and resize a caption (never under 0.3 s). Select a caption and press Delete. C at a free spot, then Esc without typing. **Expected:** the deleted caption is gone (⌘Z brings it back); the empty caption disappears.
 4. ⋯ → Redo Captions after editing. **Expected:** your edits are replaced; ⌘Z brings them back.
 5. Turn on Claude cleanup in the Captions pane, open a never-opened demo. **Expected:** a notice saying what was sent to Claude.
 

@@ -61,7 +61,8 @@ public final class TimelineSessions {
     }
 
     private func finishOpening(_ item: CaptureItem, _ result: Result<LoadedRecording, RecordingLoadFailure>) {
-        opening[item.id] = nil
+        // A load `finish()` dropped while quitting opens nothing (final review of #53, 12).
+        guard opening.removeValue(forKey: item.id) != nil else { return }
         let current = ports.bus.item(item.id) ?? item
         let name = current.fileURL.lastPathComponent
         guard !ports.store.isDeleted(item.id) else { return }
@@ -148,6 +149,8 @@ public final class TimelineSessions {
     /// The termination gate's finish: every window closes as on a user close (`editingEnded`, `closed()`, its last
     /// write, L15; final review of #44, I3), then every write is awaited.
     public func finish() async {
+        for task in opening.values { task.cancel() }
+        opening = [:]
         for session in openSessions {
             if let window = session.window { window.close() }
             session.windowDidClose()
