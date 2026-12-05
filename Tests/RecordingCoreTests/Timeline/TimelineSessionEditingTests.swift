@@ -192,11 +192,14 @@ import Testing
 
     @Test func aSelectedZoomWhilePausedPreviewsUnzoomed() async throws {
         let (fixture, session) = try await opened(plan: [zoom(5, 9)], composerInterval: .milliseconds(1))
+        try await Task.sleep(for: .milliseconds(20))
         session.select(.zoom(session.document.zoom[0].id))
         #expect(session.showsZoomFrame)
+        #expect(await eventually { fixture.spy.composerZoomCounts.last == 0 })
+        try await Task.sleep(for: .milliseconds(20))
         session.togglePlay()
         #expect(!session.showsZoomFrame)
-        #expect(await eventually { fixture.window(session).composers.count >= 2 })
+        #expect(await eventually { fixture.spy.composerZoomCounts.last == 1 })
     }
 
     // MARK: Autosave

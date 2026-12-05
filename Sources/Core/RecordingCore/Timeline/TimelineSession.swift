@@ -57,6 +57,8 @@ public final class TimelineSession {
     private var saveTimer: Task<Void, Never>?
     private var saving = false
     private var saveAgain = false
+    /// The write in flight, so the close's write lands after it.
+    private var runningSave: Task<Void, Never>?
 
     init(item: CaptureItem, loaded: LoadedRecording, ports: TimelinePorts) {
         id = item.id
@@ -142,6 +144,9 @@ public final class TimelineSession {
     /// exactly once (L15).
     public func windowDidClose() {
         guard !isClosed else { return }
+        // An empty caption still selected goes as on deselect (L19; final review of #44, I2).
+        if selectedCaption?.text.isEmpty == true { select(nil) }
+        let wasExporting = isExporting
         isClosed = true
         preparation?.cancel()
         preparationGeneration += 1
@@ -151,7 +156,8 @@ public final class TimelineSession {
         trailingComposer?.cancel()
         composerGeneration += 1
         saveTimer?.cancel()
-        if !deleted { saveNow() }
+        if wasExporting { onExportStatus?("error: cancelled") }
+        if !deleted { closeSave = finalSave() }
         let current = ports.bus.item(id) ?? item
         ports.bus.publish(CaptureEvent(change: .editingEnded, item: current, origin: TimelineModule.origin))
         ports.documentWindows.closed()
@@ -544,8 +550,10 @@ public final class TimelineSession {
         saving = true
         let snapshot = document
         let store = ports.store
+        let write = Task { await store.save(snapshot) }
+        runningSave = Task { _ = await write.value }
         Task { [weak self] in
-            let outcome = await store.save(snapshot)
+            let outcome = await write.value
             guard let self else { return }
             self.saving = false
             switch outcome {
@@ -573,6 +581,22 @@ public final class TimelineSession {
 
     /// True once no write is running or pending (for quitting and tests).
     var isSaving: Bool { saving }
+
+    /// The close's write, chained after any write still running, and not tied to the session's life (final review
+    /// of #44, I1): the manager awaits it when quitting.
+    private(set) var closeSave: Task<Void, Never>?
+
+    private func finalSave() -> Task<Void, Never>? {
+        guard document != savedDocument || saveFailed else { return runningSave }
+        let snapshot = document
+        let store = ports.store
+        let log = ports.log
+        let previous = runningSave
+        return Task {
+            await previous?.value
+            if case .failed(let code) = await store.save(snapshot) { log("save failed: \(code)") }
+        }
+    }
 
     // MARK: Export (§5.5, §5.6, L11, L12, L24)
 
@@ -623,7 +647,7 @@ public final class TimelineSession {
     }
 
     private func progressArrived(_ fraction: Double, generation: Int) {
-        guard generation == exportGeneration, exportProgress != nil else { return }
+        guard generation == exportGeneration, let current = exportProgress, fraction >= current else { return }
         exportProgress = fraction
         window?.stateChanged()
     }
