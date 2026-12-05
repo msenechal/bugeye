@@ -1,7 +1,7 @@
 import Foundation
 
 // The speech port (Wave 2 contracts A1, §4.4, N5), captions-owned since the contracts merge. Reshaped by the captions
-// epic (ledger ruling R2): the shared model download (S20) is part of the port, so the Captions pane and a
+// epic (plan ruling P2): the shared model download (S20) is part of the port, so the Captions pane and a
 // transcription share one download and the pane sees its progress.
 
 public enum SpeechAvailability: Hashable, Sendable { case ready, needsDownload, unsupported }

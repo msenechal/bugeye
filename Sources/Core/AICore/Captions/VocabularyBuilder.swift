@@ -42,7 +42,7 @@ public enum VocabularyBuilder {
     public static let keyframeCount = 12
 
     /// 0.5 s, 0.5 s after each focus line, then evenly spaced through the source until there are 12; with no
-    /// timeline, 12 evenly spaced. Sorted, inside the source, at most 12 (ledger ruling R6).
+    /// timeline, 12 evenly spaced. Sorted, inside the source, at most 12 (plan ruling P6).
     public static func keyframeTimes(timeline: TimelineFile?, duration: Double) -> [Double] {
         guard duration.isFinite, duration > 0 else { return [] }
         guard let timeline else {

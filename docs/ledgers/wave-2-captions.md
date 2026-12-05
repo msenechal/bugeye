@@ -23,6 +23,10 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling: stacked PRs (plan table) are each opened against `main`; the later PR's diff includes the earlier one until it merges. GitHub's CI only runs on PRs to `main`, so stacking onto a branch would leave a PR without `linux`/`macos`. (cost if wrong: low; review reads a larger diff.)
 - Ruling: `VocabularyStopWords` keeps the first 200 words of the frequency list; "open", "close" and "start" fell past 200, so a capitalised `Open` on screen is a term. UI verbs as terms are harmless: `forClaude` sends them only when spoken, and spelling them as on screen is what cleanup wants. (cost if wrong: none.)
 
+- Ruling (final review of #38, I1 Important): a chunk boundary could cut a secret in two (`card 4111 1111 | 1111 1111`, `password: | hunter22`), and each half was sent unredacted. `CleanupChunk` gains `flagged` (global indices), which `CleanupChunker.chunk` fills by reading the chunk with 16 words of context on each side; the Claude cleaner redacts and restores with those flags plus its own. Test `aSecretSplitAcrossChunksIsRedactedInBoth` failed first. (cost if wrong: none.)
+- Ruling (final review of #38, I2 Important): three validator rules had tests that passed with the rule deleted. Each rule now has a case that breaks only it; checked by deleting each rule in turn (run length, share, 84 characters, 40 words: each fails exactly its own test). (cost if wrong: none.)
+- Ruling (final review of #38, M1): stale `R4`/`R6`/`R2` references corrected to plan rulings P4, P6, P2. M4's two untested redaction paths (a draft text with no flagged word, two placeholders in one span) now have tests. (cost if wrong: none.)
+
 ## Answers settled on the SDK (S13, S24)
 
 To be filled by PR 3 from the `macos` job.
@@ -33,4 +37,7 @@ Nothing yet.
 
 ## Backlog
 
-Nothing yet.
+- (#38 review M2) Spoken forms of secrets aren't flagged: `my password is hunter22`, `morgan at example dot com`, `sk dash ant …`. design/07's rules need `:` or `=`; S7 names only those rules. A transcript-only rule (`password|passcode|pin` followed by a value, a spoken-email shape) would close it.
+- (#38 review M3) `forClaude`'s fuzzy match lets short on-screen names through (`Mike` when "like" is said: distance 1 at length 4, as §5.3 allows). Consider an exact normalised match under 6 characters.
+- (#38 review M5) A single-word element title that isn't name-like (`inbox`) isn't kept, though §5.3 keeps titles of up to 4 words whole; harmless for spelling.
+- (#38 review M6) Ranking ties sort case-sensitively (`Zebra` before `apple`).

@@ -2,7 +2,7 @@ import Foundation
 
 /// The text rules of `design/07` §2.5, all on (captions S7), run over text before anything reaches Claude (S16).
 /// Every rule is an `NSRegularExpression` or plain code, so it behaves the same on Linux and macOS: `email` and
-/// `phoneOrIP` use portable regexes instead of `NSDataDetector` (ledger ruling R4).
+/// `phoneOrIP` use portable regexes instead of `NSDataDetector` (plan ruling P4).
 public enum TranscriptRedactor {
     /// What a flagged word is sent as.
     public static let placeholder = "[redacted]"
