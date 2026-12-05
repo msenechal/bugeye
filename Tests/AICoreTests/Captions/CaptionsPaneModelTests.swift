@@ -159,4 +159,13 @@ import Testing
         await download.value
         #expect(pane.speech == .installed)
     }
+
+    /// claude-review of #48: choosing This Mac while the alert asks withdraws the question.
+    @Test func choosingThisMacWithdrawsTheQuestion() {
+        let pane = CaptionsPaneModel(
+            store: InMemorySettingsStore(), speech: FakeSpeechTranscriber(), onDevice: FakeCaptionCleaner())
+        pane.choose(.claude)
+        pane.choose(.onDevice)
+        #expect(!pane.isAskingConsent && pane.engine == .onDevice)
+    }
 }

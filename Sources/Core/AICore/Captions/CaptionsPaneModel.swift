@@ -80,6 +80,7 @@ public final class CaptionsPaneModel {
         case .onDevice:
             store.setValue(.string(CaptionCleanupEngine.onDevice.rawValue), forKey: CaptionSettings.Key.cleanup)
             engine = .onDevice
+            isAskingConsent = false
         case .claude:
             if CaptionSettings.load(from: store).claudeAgreed {
                 store.setValue(.string(CaptionCleanupEngine.claude.rawValue), forKey: CaptionSettings.Key.cleanup)
@@ -134,7 +135,7 @@ public final class CaptionsPaneModel {
         // Show "Downloading…" first (final review of #41, M4): wait, briefly, until the download says it runs.
         for _ in 0..<100 {
             if case .downloading = await transcriber.downloadState() { break }
-            try? await sleep(.milliseconds(10))
+            do { try await sleep(.milliseconds(10)) } catch { break }
         }
         await refresh()
         await download.value
