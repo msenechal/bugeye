@@ -243,3 +243,57 @@ import Testing
         #expect(elapsed < .milliseconds(200), "took \(elapsed)")
     }
 }
+
+/// PR #45 final review I1, M1, M4.
+@Suite struct FrameComposerReviewTests {
+    /// Like Core Text's SF semibold: ascent about 0.95 f, descent about 0.24 f.
+    struct TallMeasurer: TextMeasuring {
+        func measure(_ line: String, font: FontDescriptor) -> TextLineMetrics {
+            TextLineMetrics(
+                width: 0.6 * font.size * Double(line.count), ascent: 0.952 * font.size, descent: 0.241 * font.size)
+        }
+    }
+
+    static func boxes(_ list: DisplayList) -> [(top: Double, bottom: Double)] {
+        list.commands.compactMap { command in
+            guard case .fillPath(let path, _) = command else { return nil }
+            let ys = path.elements.compactMap { element -> Double? in
+                if case .move(let p) = element { return p.y }
+                if case .line(let p) = element { return p.y }
+                return nil
+            }
+            return (ys.min()!, ys.max()!)
+        }
+    }
+
+    @Test func twoLineBoxesNeverOverlapWithTallMetrics() {
+        let edit = FrameComposerTests.edit(
+            FrameComposerTests.geometry(1920, 1080, 1920, 1080),
+            captions: [FrameComposerTests.cue(1, 5, FrameComposerTests.twoLines)])
+        let composer = FrameComposer(
+            request: ComposerRequest(
+                edit: edit, timeline: nil, outputSize: Size2D(width: 1920, height: 1080), burnCaptions: true,
+                measurer: TallMeasurer()))
+        let boxes = Self.boxes(composer.displayList(at: 3))
+        #expect(boxes.count == 2)
+        #expect(boxes[0].bottom <= boxes[1].top + 1e-9, "overlap \(boxes[0].bottom - boxes[1].top)")
+        #expect(abs(boxes[1].bottom - 0.94 * 1080) < 1e-9)
+    }
+
+    @Test func theFrameIsPlacedPerAxis() {
+        // 2560 × 1442 px over 1280 × 720 pt: y uses the height's own ratio, so the far corner meets the output edge.
+        let edit = FrameComposerTests.edit(
+            FrameComposerTests.geometry(2560, 1442, 1280, 720),
+            zoom: [FrameComposerTests.zoom(1, 9, scale: 2.5, focus: Point2D(x: 1280, y: 720))])
+        let list = FrameComposerTests.composer(edit, output: Size2D(width: 2560, height: 1442)).displayList(at: 5)
+        let rect = FrameComposerTests.frame(list)!
+        #expect(abs(rect.maxY - 1442) < 1e-6)
+        #expect(abs(rect.maxX - 2560) < 1e-6)
+    }
+
+    @Test func aCaptionScaleHeightBelowOnePixelIsIgnored() {
+        #expect(CaptionStyle.fontSize(outputHeight: 1080, scaleHeight: 0.99) == 49)
+        #expect(CaptionStyle.fontSize(outputHeight: 1080, scaleHeight: 0.5) == 49)
+        #expect(CaptionStyle.fontSize(outputHeight: 720, scaleHeight: 2880) == 18)
+    }
+}

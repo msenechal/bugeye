@@ -41,7 +41,8 @@ public enum CaptionStyle {
     }
 
     static func scale(outputHeight: Double, scaleHeight: Double?) -> Double {
-        if let s = scaleHeight, s.isFinite, s > 0 { return s }
+        // Below one pixel is a caller's mistake (it would give an enormous font): use the output height.
+        if let s = scaleHeight, s.isFinite, s >= 1 { return s }
         return outputHeight > 0 ? outputHeight : 1
     }
 
@@ -88,7 +89,10 @@ public enum CaptionStyle {
             if i == layout.lines.count - 1 {
                 baselines[i] = outputSize.height * bottom - layout.metrics[i].descent - verticalPadding * f
             } else {
-                baselines[i] = baselines[i + 1] - linePitch * f
+                // 1.3 f, or more when the font's own ascent and descent would make the boxes overlap (final review
+                // I1: two 75 % fills over each other draw a darker band).
+                let touching = layout.metrics[i].descent + layout.metrics[i + 1].ascent + 2 * verticalPadding * f
+                baselines[i] = baselines[i + 1] - max(linePitch * f, touching)
             }
         }
         for (i, line) in layout.lines.enumerated() {

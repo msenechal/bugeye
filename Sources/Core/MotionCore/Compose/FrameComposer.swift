@@ -7,6 +7,8 @@ public struct FrameComposer: FrameComposing {
     let area: Size2D
     let pixelSize: Size2D
     let pixelsPerPoint: Double
+    /// The height's own pixel ratio, for y (final review M1; equal to `pixelsPerPoint` when the aspects match).
+    let pixelsPerPointY: Double
     /// Burned-in captions, sorted and non-overlapping (`RecordingEdit.normalized()`); empty without burn-in.
     let captions: [CaptionStyle.Layout]
 
@@ -16,6 +18,9 @@ public struct FrameComposer: FrameComposing {
         area = edit.geometry.pointSize
         pixelSize = edit.geometry.pixelSize
         pixelsPerPoint = edit.geometry.pixelsPerPoint
+        let ratioY =
+            edit.geometry.pointSize.height > 0 ? edit.geometry.pixelSize.height / edit.geometry.pointSize.height : 0
+        pixelsPerPointY = ratioY.isFinite && ratioY > 0 ? ratioY : edit.geometry.pixelsPerPoint
         let pointer = request.timeline.map { PointerPath(timeline: $0, area: edit.geometry.pointSize) }
         camera = CameraPath(segments: edit.zoom, area: area, duration: edit.duration, pointer: pointer)
         captions =
@@ -45,8 +50,8 @@ public struct FrameComposer: FrameComposing {
         guard area.width > 0, area.height > 0 else { return whole }
         let v = camera.camera(at: t).viewport(in: area)
         let vp = Rect2D(
-            x: v.minX * pixelsPerPoint, y: v.minY * pixelsPerPoint, width: v.width * pixelsPerPoint,
-            height: v.height * pixelsPerPoint)
+            x: v.minX * pixelsPerPoint, y: v.minY * pixelsPerPointY, width: v.width * pixelsPerPoint,
+            height: v.height * pixelsPerPointY)
         guard vp.width > 0 else { return whole }
         let k = outputSize.width / vp.width
         return Rect2D(x: -vp.minX * k, y: -vp.minY * k, width: pixelSize.width * k, height: pixelSize.height * k)
