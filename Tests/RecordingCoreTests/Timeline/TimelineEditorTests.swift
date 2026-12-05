@@ -257,3 +257,42 @@ func cue(_ start: Double, _ end: Double, _ text: String = "Hello", kind: Caption
         #expect(!E.contains(edit, .zoom(edit.captions[0].id)))
     }
 }
+
+/// Final review I2: an operation that changes nothing leaves the flags and the document alone.
+@Suite struct TimelineEditorNoOpTests {
+    typealias E = TimelineEditor
+
+    @Test func noOpZoomOperationsKeepTheSegmentAutomatic() {
+        var edit = timelineDocument()
+        edit.zoom = [zoom(5, 10)]
+        edit = edit.normalized()
+        let id = edit.zoom[0].id
+        #expect(E.moveZoom(edit, id: id, toStart: 5) == edit)
+        #expect(E.resizeZoom(edit, id: id, edge: .end, to: 10) == edit)
+        #expect(E.setZoomScale(edit, id: id, scale: 2) == edit)
+        #expect(E.setZoomFollowsPointer(edit, id: id, false) == edit)
+        #expect(E.setZoomFocus(edit, id: id, Point2D(x: 100, y: 100)) == edit)
+    }
+
+    @Test func noOpCaptionOperationsDontMarkEdited() {
+        var edit = timelineDocument()
+        edit.captions = [cue(1, 3, "Hello")]
+        edit = edit.normalized()
+        let id = edit.captions[0].id
+        #expect(E.moveCaption(edit, id: id, toStart: 1) == edit)
+        #expect(E.setCaptionText(edit, id: id, " Hello ") == edit)
+        #expect(E.resizeCaption(edit, id: id, edge: .start, to: 1) == edit)
+        var empty = timelineDocument().normalized()
+        #expect(E.removeAllCaptions(empty) == empty)
+        empty.captionsEdited = false
+        #expect(E.removeAllZooms(empty) == empty)
+    }
+
+    /// Final review M1: Add Zoom never removes or moves another segment.
+    @Test func addZoomThatWouldPushAnotherSegmentIsNil() {
+        var edit = timelineDocument()
+        edit.zoom = [zoom(5, 6, automatic: false)]
+        edit = edit.normalized()
+        #expect(E.addZoom(edit, at: 4, motion: FakeMotionEngine(), timeline: nil) == nil)
+    }
+}

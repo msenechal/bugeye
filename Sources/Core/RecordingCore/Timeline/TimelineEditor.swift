@@ -85,7 +85,9 @@ public enum TimelineEditor {
         var result = edit
         result.zoom.append(segment)
         result = result.normalized()
-        guard result.zoom.contains(where: { $0.id == segment.id }) else { return nil }
+        // Nil when normalising dropped it, or moved or dropped another segment (final review M1).
+        let others = result.zoom.filter { $0.id != segment.id }
+        guard result.zoom.contains(where: { $0.id == segment.id }), others == edit.zoom else { return nil }
         return (result, segment.id)
     }
 
@@ -106,6 +108,7 @@ public enum TimelineEditor {
 
     public static func removeAllZooms(_ edit: RecordingEdit) -> RecordingEdit {
         var edit = edit.normalized()
+        guard !edit.zoom.isEmpty else { return edit }
         edit.zoom = []
         return edit
     }
@@ -152,6 +155,7 @@ public enum TimelineEditor {
 
     public static func removeAllCaptions(_ edit: RecordingEdit) -> RecordingEdit {
         var edit = edit.normalized()
+        guard !edit.captions.isEmpty else { return edit }
         edit.captions = []
         edit.captionsEdited = true
         return edit
@@ -190,9 +194,13 @@ public enum TimelineEditor {
     ) -> RecordingEdit {
         var edit = edit.normalized()
         guard let index = edit.zoom.firstIndex(where: { $0.id == id }) else { return edit }
+        let original = edit
         change(&edit, index)
-        edit.zoom[index].isAutomatic = false
-        return edit.normalized()
+        // Only a real change clears `isAutomatic` (final review I2): compare after normalising, flags aside.
+        var result = edit.normalized()
+        guard result != original else { return original }
+        if let changed = result.zoom.firstIndex(where: { $0.id == id }) { result.zoom[changed].isAutomatic = false }
+        return result
     }
 
     private static func changeCaption(
@@ -200,9 +208,12 @@ public enum TimelineEditor {
     ) -> RecordingEdit {
         var edit = edit.normalized()
         guard let index = edit.captions.firstIndex(where: { $0.id == id }) else { return edit }
+        let original = edit
         change(&edit, index)
-        edit.captionsEdited = true
-        return edit.normalized()
+        var result = edit.normalized()
+        guard result != original else { return original }
+        result.captionsEdited = true
+        return result
     }
 
     /// The range at `index` moved to start at `t`, its length kept, between its neighbours and [0, duration].

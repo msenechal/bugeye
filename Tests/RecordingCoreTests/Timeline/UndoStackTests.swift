@@ -48,19 +48,18 @@ import Testing
         #expect(UndoStack<Int>().limit == 100)
     }
 
-    @Test func dropLastRemovesOnlyTheStepRecordedAtThatDepth() {
+    @Test func dropLastRemovesOnlyTheStepItsTokenNames() {
         var stack = UndoStack<Int>()
-        stack.record(1)
-        let depth = stack.undoCount
-        stack.record(2)
-        let r7 = stack.dropLast(ifDepth: depth)
-        #expect(r7 == false)
+        let first = stack.record(1)
+        let second = stack.record(2)
+        let stale = stack.dropLast(ifToken: first)
+        #expect(stale == false)
         #expect(stack.undoCount == 2)
-        let r8 = stack.dropLast(ifDepth: 2)
-        #expect(r8)
+        let dropped = stack.dropLast(ifToken: second)
+        #expect(dropped)
         #expect(stack.undoCount == 1)
-        let r9 = stack.undo(current: 9)
-        #expect(r9 == 1)
+        let top = stack.undo(current: 9)
+        #expect(top == 1)
     }
 
     @Test func rewriteChangesEverySnapshot() {
@@ -75,5 +74,38 @@ import Testing
         #expect(r11 == 20)
         let r12 = stack.undo(current: 20)
         #expect(r12 == 10)
+    }
+}
+
+@Suite struct UndoStackReviewTests {
+    /// Final review I1: at the limit, the count stays put, so a depth can't tell whether a step was recorded since.
+    @Test func dropLastAtTheLimitKeepsALaterStep() {
+        var stack = UndoStack<Int>(limit: 3)
+        for value in 0..<3 { stack.record(value) }
+        let token = stack.record(10)
+        stack.record(20)
+        let dropped = stack.dropLast(ifToken: token)
+        #expect(dropped == false)
+        let top = stack.undo(current: 99)
+        #expect(top == 20)
+    }
+
+    @Test func dropLastRemovesTheStepItsTokenNames() {
+        var stack = UndoStack<Int>(limit: 3)
+        for value in 0..<3 { stack.record(value) }
+        let token = stack.record(10)
+        let dropped = stack.dropLast(ifToken: token)
+        #expect(dropped)
+        let top = stack.undo(current: 99)
+        #expect(top == 2)
+    }
+
+    @Test func undoInvalidatesAToken() {
+        var stack = UndoStack<Int>()
+        let token = stack.record(1)
+        _ = stack.undo(current: 2)
+        _ = stack.redo(current: 1)
+        let dropped = stack.dropLast(ifToken: token)
+        #expect(dropped == false)
     }
 }

@@ -16,7 +16,7 @@ public enum TimelineTime {
         text(seconds: start) + " – " + text(seconds: end)
     }
 
-    /// Whole tenths, truncated. A nanosecond of slack keeps 2.3 (22.999… tenths in `Double`) at 23. Capped at 10⁹ s so
+    /// Whole tenths, truncated. A tenth of a microsecond of slack keeps 2.3 (22.999… tenths in `Double`) at 23. Capped at 10⁹ s so
     /// a huge value can't trap the conversion.
     private static func wholeTenths(_ seconds: Double) -> Int {
         guard seconds.isFinite, seconds > 0 else { return 0 }
