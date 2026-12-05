@@ -17,6 +17,12 @@ Trust this file and `git log` over memory.
 | review #37 | done | — | fresh final review: 0 Critical, 2 Important (I1, I2), 4 Minor |
 | I1 | done | see log | `dropLast(ifToken:)`; test at the limit failed first (compile, then green) |
 | I2, M1 | done | see log | no-op operations keep flags; Add Zoom refuses to push another segment; 10 issues seen failing first |
+| 9 | done | 7ce7ea5 | `MovieInfo` port with `EditStore`; tests seen failing on the missing name |
+| 10 | done | 7ce7ea5 | `EditStore`: 14 tests |
+| 11 | done | 7887d44 | `TimelineDelivery`: 11 tests; written with the code, compile-red not run separately |
+| 12–14 | done | see log | session open/close, captions, editing, preview, autosave: 40 tests; L8, L19 mutation-checked (removing the rewrite or the flag restore fails them) |
+| 15–16 | done | see log | export flow and Quick Access Export GIF: 22 tests; two test bugs found by a 25× loop and fixed (a check before the export started; counting the source's own `created`) |
+| debug | done | see log | `TimelineDebugParsing`, `TimelineDebugState`, lookups by name: portable, Linux-tested |
 | 8 | done | 1a88a17 | seen failing on the missing names; `TimelineWindowLayout` added (the macOS minimum-size check needs portable heights) |
 
 ## Rulings
@@ -35,6 +41,13 @@ Copied from the contracts ledger (Wave 1 K39):
 - Ruling (final review I1): L19's "no undo step" uses a token naming the Add's step (bumped by every record, undo and redo), not a depth, which stays put at the 100-step limit. (cost if wrong: none.)
 - Ruling (final review I2): an editor operation whose normalised result equals its input returns the input: no `isAutomatic` cleared, no `captionsEdited` set, so no undo step. (cost if wrong: none.)
 - Ruling (final review M1): Add Zoom beeps when the engine's segment would move or drop another segment on normalising. (cost if wrong: low.)
+
+- Ruling: `TimelineSessions` (the set of windows: open, bring forward, bus events, quit, debug state) sits beside `TimelineSession` (one window); `QuickGifExport` is owned by it so one quit alert covers both (§5.9). (cost if wrong: none.)
+- Ruling: L16 is enforced in the store (writes after `markDeleted` are dropped) and in the session (no save on a deletion close); a mutation removing the session's check still passes because the store drops the write. Kept both. (cost if wrong: none.)
+- Ruling: Redo Captions' result is one undo step and sets `captionsEdited` false (§5.3); an automatic result also replaces the captions of a drag in progress, so the drag's undo step keeps them. (cost if wrong: low.)
+- Ruling: the open timeout (10 s) doesn't await the movie loader once it fires, so an adapter that ignores cancellation can't hold the window. (cost if wrong: none.)
+- Ruling: `timeline.lastExport` reports `error: cancelled` after a cancel (the spec lists `running`, a name or `error: <description>`). (cost if wrong: none.)
+- Ruling: one test failure was seen once in an early 3× run of the session suites and never reproduced in 40 later runs (25 of the session suites, 15 of all `RecordingCoreTests`); its message was not captured. (cost if wrong: a rare flake in CI, which would then be reproduced from its message.)
 
 ## Waiting on user
 
