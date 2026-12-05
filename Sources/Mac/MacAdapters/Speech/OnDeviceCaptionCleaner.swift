@@ -94,6 +94,14 @@ public struct OnDeviceCaptionCleaner: CaptionCleaning {
     static func race(_ work: Task<Result<[CaptionSpan], CleanupFailure>, Never>, timeout: Duration) async
         -> Result<[CaptionSpan], CleanupFailure>
     {
+        await race(work) { try? await Task.sleep(for: timeout) }
+    }
+
+    /// The race with its timer injected: `.failed` as soon as `timer` returns (tests decide when, rather than
+    /// measuring wall-clock time on a loaded runner).
+    static func race(
+        _ work: Task<Result<[CaptionSpan], CleanupFailure>, Never>, timer: @escaping @Sendable () async -> Void
+    ) async -> Result<[CaptionSpan], CleanupFailure> {
         let once = OnceBox()
         let outcome = await withTaskCancellationHandler {
             await withCheckedContinuation {
@@ -101,7 +109,7 @@ public struct OnDeviceCaptionCleaner: CaptionCleaning {
                 once.set(continuation)
                 Task { once.resume(await work.value) }
                 once.timer = Task {
-                    try? await Task.sleep(for: timeout)
+                    await timer()
                     once.resume(.failure(.failed))
                 }
             }
