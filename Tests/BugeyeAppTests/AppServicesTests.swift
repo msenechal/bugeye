@@ -29,9 +29,9 @@ import Testing
         #expect(app.aiKey.status == .noKey)
     }
 
-    /// Wave 2 contracts A3: the context holds the client `AIKeySettings` uses, and until the captions wiring PR the
-    /// pipeline is `UnavailableCaptions`.
-    @Test func theContextHoldsTheOneClaudeClientAndCaptionsAreUnavailable() async throws {
+    /// Wave 2 contracts A3: the context holds the client `AIKeySettings` uses, and `AppServices` keeps the pipeline
+    /// `CaptionsWiring.install` returned (amendment: true before and after the captions wiring PR).
+    @Test func theContextHoldsTheOneClaudeClientAndKeepsTheCaptionsPipeline() async throws {
         let llm = FakeLLM()
         let app = try AppServices(
             settingsStore: InMemorySettingsStore(), secrets: FakeSecretStore(), metadata: FakeFileMetadataStore(),
@@ -39,11 +39,15 @@ import Testing
             screenPermission: FakeScreenCapturePermission(granted: true))
         #expect(app.context.llm as? FakeLLM === llm)
         #expect(app.llm as? FakeLLM === llm)
-        #expect(app.captions is UnavailableCaptions)
+        // A cancelled preparation returns N26's value at once, whichever pipeline is installed.
         let request = CaptionRequest(
             movie: URL(fileURLWithPath: "/tmp/r.mp4"), capture: CaptureID(), duration: 3, timeline: nil)
-        let result = await app.captions.prepare(request, progress: { _ in })
-        #expect(result.notice == .transcriptionUnavailable)
+        let captions = app.captions
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await captions.prepare(request, progress: { _ in })
+        }
+        #expect(await task.value == .cancelled)
     }
 
     @Test func theTestingContextTakesAnLLM() throws {

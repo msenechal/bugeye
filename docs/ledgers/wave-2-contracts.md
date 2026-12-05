@@ -47,6 +47,8 @@ Plan rulings P1–P10 are in the plan. Every later deviation is recorded here as
 - Ruling (final review M3): in `normalized()`, "the previous one" is the last segment or cue kept, not the previous one in sorted order: a segment pushed too short and dropped doesn't push the next one (tested by `aSegmentPushedTooShortIsDroppedAndTheNextComparesWithTheLastKept`). (cost if wrong: low; the alternative differs only when a pushed item is dropped.)
 - Ruling (final review M1, M4, M6, M7): kept as is and moved to `docs/backlog.md` (this PR is contract, so it may write the backlog). (cost if wrong: low.)
 
+- Ruling (amendment `feat/wave2-contracts-captions-services`, for the captions wiring PR): `AppServicesTests.theContextHoldsTheOneClaudeClientAndCaptionsAreUnavailable` asserted `app.captions is UnavailableCaptions`, which the captions wiring PR makes false by design (§4.7), and the test is contract. It becomes `theContextHoldsTheOneClaudeClientAndKeepsTheCaptionsPipeline`: the client identity checks stay, and the pipeline check is one that holds before and after the wiring (a cancelled `prepare` returns `CaptionResult.cancelled`, N26). Test only. (cost if wrong: low; the "unavailable until wired" fact is no longer pinned, and the captions wiring's own tests pin the real pipeline.)
+
 ## Waiting on user
 
 Nothing.
