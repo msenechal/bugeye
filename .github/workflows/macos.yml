@@ -9,6 +9,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      clean:
+        description: Build from scratch (ignore the build cache)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -33,8 +38,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Select Xcode 27
-        run: scripts/select-xcode.sh
+        id: xcode
+        run: |
+          scripts/select-xcode.sh
+          echo "toolchain=$(xcodebuild -version | tr -c 'A-Za-z0-9.\n' '-' | paste -sd- -)-$(uname -m)" >> "$GITHUB_OUTPUT"
+      # Build cache (CI speed amendment, wave-2-contracts ledger). .build holds the debug and test build and
+      # .build/release-scratch the release build. Only pushes to main and manual runs save it; pull requests
+      # restore main's newest. Content-derived file times make the restored build incremental and exact.
+      - name: Stamp file times from content
+        run: scripts/ci-mtimes.sh
+      - name: Restore build cache
+        if: ${{ !inputs.clean }}
+        uses: actions/cache/restore@v5
+        with:
+          path: .build
+          key: macos-build-v1-${{ steps.xcode.outputs.toolchain }}-${{ github.sha }}
+          restore-keys: macos-build-v1-${{ steps.xcode.outputs.toolchain }}-
       - name: Build
+        id: build
         run: make build
       - name: All tests
         run: make test
@@ -42,3 +63,9 @@ jobs:
         run: make bundle
       - name: Release build has no debug channel
         run: make check-release-symbols
+      - name: Save build cache
+        if: ${{ always() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .build
+          key: macos-build-v1-${{ steps.xcode.outputs.toolchain }}-${{ github.sha }}
