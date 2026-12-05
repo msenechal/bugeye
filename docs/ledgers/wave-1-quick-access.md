@@ -69,15 +69,5 @@ Plan rulings P1–P18 are in the plan. Every later deviation is recorded here as
 
 ## Backlog
 
-- Final review of #19, M8 (30 Nov 2026): `runBuiltIn` should keep the caller's trigger and log `no thumbnail for <id>` (or act on the file directly) when the capture has no thumbnail; needed when collections or Find Capture run Delete.
+Moved to `docs/backlog.md` by the wave-closing PR (contracts K39, 5 Dec 2026).
 
-- claude-review on #10 (28 Nov 2026): a Save finishing after its capture was deleted leaves the moved file in the save folder. Unreachable in Wave 1 (only Quick Access publishes `deleted`, and its Delete is refused during a Save, P6). Decide when a second `deleted` publisher arrives (Duplicates).
-- Final review of #11, M7 (28 Nov 2026): the macOS tests don't assert the panel became key on hover, nor call `dragProvider()` on a real file; the Mac batch (spec §8.4) covers both.
-
-- Final review of #10, M4 (28 Nov 2026): a `created` for an id whose panel is still fading out would show a new panel that the old `fadeOutFinished` then closes. Unreachable in Wave 1 (no publisher re-creates an id). Fix: ignore `created` while the id is fading, or close it first.
-- Final review of #10, M6 (28 Nov 2026): `loggedDecorations` keeps one short string per capture that had a duplicate decoration; prune it on dismissal.
-
-- Final review of #8, M2 (28 Nov 2026): `QuickAccessFileActions.run` is synchronous; only the controller's `Task.detached` keeps it off the main actor. Making it `@concurrent async` would enforce that in the type.
-- Final review of #8, M4 (28 Nov 2026): small test gaps: a `.selection` handler answering `.hidden` or `.disabled`; a second `.suggestedAction` reported; Save As… of a recording; Save As… over an existing different file.
-
-- Q12: a new capture still pushes the hovered thumbnail up one slot, and on a one-slot screen a hovered thumbnail plus the new one exceed the limit (`design/02` §4). Kept as documented.

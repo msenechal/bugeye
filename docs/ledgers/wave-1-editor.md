@@ -134,4 +134,4 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 
 ## Backlog
 
-- Executor tests: a non-isolated group's single-fill alpha, line joins, a vertical gradient (final review A, Minor 6).
+Moved to `docs/backlog.md` by the wave-closing PR (contracts K39, 5 Dec 2026).

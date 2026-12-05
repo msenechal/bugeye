@@ -18,21 +18,68 @@ Bugeye is a personal macOS 26 menu-bar app for one user on one Apple Silicon Mac
 
 A cloud session runs on Linux: it can run the first three rows. Everything else is checked by the `macos` CI job on the pull request.
 
+## Features
+
+What `main` does today. Each wave's wiring PR adds its lines; the wave-closing PR applies them (contracts K26).
+
+- **Shell (Wave 0, Wave 1 contracts):** menu-bar agent with a status menu (current hotkeys, Recording's override), Settings (General, AI and each module's pane), the main menu while a document window is open, quit through `TerminationGate`, the debug channel (debug builds), folder ownership checked on epic branches (`make ownership`).
+- **Capture (Wave 1):** ⇧⌘3 full screen, ⌥⇧⌘3 every display (one timestamp), ⇧⌘4 area with Space for a window and Return for the last area (persisted in `capture.lastArea`); the selection overlay; save → copy (PNG + file URL) → `created` on the bus; temp folder `~/Library/Caches/dev.msenechal.bugeye/Captures/` purged at launch and hourly; the Screen Recording alert; Settings → Capture and Settings → Shortcuts (Carbon registrar, macOS conflict detection).
+- **Quick Access (Wave 1):** a floating thumbnail per capture (a stack of up to 5, auto-dismiss, hover and Esc, ⇧-click selection) with Copy, Save, Save As…, Reveal in Finder, Delete and drag-out; Settings pane `Quick Access`.
+- **Editor (Wave 1):** the annotation editor, opened from Quick Access's Edit or a double-click, or from Open Last Capture: 11 tools with letter keys, text entry, options, background frame, undo, zoom; Copy, Save, Save As… and a drag handle; gone-file and unsaved-changes prompts, and quit asks every dirty editor in turn. The canvas and exports draw from one display list.
+- **Recording (Wave 1):** ⇧⌘5 / Record Screen: area, display or window; options bar (Mic, System audio, Cam, Keys, Clicks, ⚙); 3 · 2 · 1 countdown; ● menu (Pause, Stop, Restart, Discard); MP4 with one mixed audio track, `.mov` fallback; click rings, keystroke badge, webcam bubble; delivery like a capture with a `▶ mm:ss` badge; a silent event timeline per recording in `~/Library/Application Support/dev.msenechal.bugeye/Timelines/<CaptureID>.timeline.jsonl` (never typed text).
+- **OCR word map (Wave 1):** every new screenshot is read in the background (Vision `.accurate`, off the main actor) into an in-memory `TextMap` keyed by capture id + file fingerprint (`TextServices.maps`); `TextLayout` gives the text map. Nothing user-visible until Wave 2's Capture Text, find, sweep and index.
+
+## Next
+
+- **Wave 2** consumes what Wave 1 left ready: `TextServices.maps` (`map(for:)`, `isCurrent`) for Capture Text, Copy Text, find, the sweep and the index; Recording's Trim + GIF (reserved keys `recording.format`, `.gifWidth`, `.gifFps`).
+- Later epics plug into Quick Access through `QuickAccessActionSpec` (`.primary` Edit/Trim/Open, `.menu` items, `.selection` Combine) and `ThumbnailDecorations`, with no Quick Access edit.
+- The Editor's later epics fill its reserved slots: Copy Text, Copy for AI, the source chip, the find and sweep bars, snapping, Live Text (Editor E8). E23: if the manual pass measures a Strong 5K blur at 300 ms or more, the gaussian moves to Core Image.
+- Open items from every Wave 1 epic are in `docs/backlog.md` (among them: hotkey letters through the current keyboard layout, and Capture's adapters injectable through `AppServices`).
+
 ## Layout
 
 ```
 Package.swift              every target is declared here; feature branches never edit it
-Sources/BugeyeCore/        portable: geometry, PixelBuffer, display list, CaptureID, settings, ports, CaptureFileWriter
-Sources/BugeyeFeatures/    portable: FeatureModule, FeatureRegistry, the status menu, shell strings
+Sources/BugeyeCore/        portable: geometry, PixelBuffer, display list, CaptureID, settings, ports, CaptureFileWriter,
+                           captures and the event bus, selection, ScreenActivity
+  Ports/Capture/           ScreenSource, WindowListReader, ImagePipeline, HotkeyRegistrar, SystemShortcutReader
+  Ports/Text/              TextReader, OCRLine/OCRWord, ImageFileReader
+  Ports/Recording/ Ports/Accessibility/   MediaPermissions; AXReader
+  Timeline/                the recording timeline schema
+Sources/BugeyeFeatures/    portable: FeatureModule, FeatureRegistry, ActionRouter, the status and main menus, Quick
+                           Access action types, TerminationGate, shell strings
+  Shortcuts/               ShortcutsModel, ShortcutConflicts, ShortcutStrings
 Sources/BugeyeTestSupport/ portable: every fake, TempDirectory, the fixture app's content
 Sources/Core/<Area>Core/   portable: one per area (Capture, QuickAccess, Editor, Recording, Motion, Text,
                            Provenance, Search, Collections, Guide, AI); empty until its wave
+  CaptureCore/             CaptureFlow (the capture state machine, one owner), CaptureController (performs its
+                           effects, implements AreaSelector), coordinates, SelectionGeometry, WindowShadow,
+                           OutputRouter, TempJanitor, CaptureModule, CaptureStrings
+  QuickAccessCore/         the QuickAccessModel view model, the strip/menu builder, file actions, settings, strings
+  EditorCore/              the model and EditorDocument undo, InteractionController, EditorRenderer (builds the
+                           display lists), RegionEffects (blur, pixelate), EditorSessions (open, save, close and quit
+                           rules behind EditorHost), LastCapture, EditorStrings
+  RecordingCore/           the flow reducer, clock, geometry, timeline recorder, delivery, overlays as display lists
+  TextCore/                TextMap, TextMapBuilder, find, TextLayout, StripPlan, PixelResample, TextMapReader,
+                           CaptureTextMaps, LatestReading, TextServices
 Sources/Mac/MacAdapters/   macOS: the real adapters behind the ports
+  Shared/                  pasteboard, notifier, Screen Recording permission, Core Text measurer, PixelBufferImages
+  Capture/                 ScreenCaptureKit, CGWindowList, ImageIO, Carbon, symbolichotkeys adapters
+  DisplayList/             the one Core Graphics executor for display lists (Editor and Recording's overlay)
+  Text/ Images/            VisionTextReader, ImageIOFileReader
+  Accessibility/ Permissions/   AXPointReader; SystemMediaPermissions (Recording)
 Sources/BugeyeApp/         macOS: the app shell (menu bar, Settings, wiring, debug channel)
+  Wiring/                  AppContext and one <Epic>Wiring.swift per epic
+  Capture/                 overlay window and view, AppCaptureShell, alert, Capture pane, debug commands
+  Shortcuts/               Shortcuts pane
+  QuickAccess/             controller, panel, SwiftUI thumbnail, pane, the quickAccess.stack debug command
+  Editor/                  window, canvas, text view, SwiftUI chrome, ImageIO export, prompts, EditorManager
+  Recording/               controller, stream and writer, converter, windows, overlay, input monitor
 Sources/BugeyeFixture/     macOS: the fixture app for smoke and end-to-end tests; never shipped
 Sources/BugeyeIconTool/    macOS: draws the icon and the menu-bar glyph
 Tests/<Target>Tests/       one test target per target; area tests keep recorded data in Fixtures/
-scripts/                   guards, bundle, cert, install, CI helpers
+                           (recorded OCR fixtures in Tests/TextCoreTests/Fixtures/)
+scripts/                   guards, ownership, bundle, cert, install, CI helpers
 docs/specs/ docs/plans/ docs/ledgers/ docs/checklists/ docs/backlog.md
 design/                    the design atlas (read-only)
 ```
@@ -55,6 +102,7 @@ design/                    the design atlas (read-only)
 - Swift 6.4 (`.swift-version`), Swift 6 language mode in every target, deployment target macOS 26. The Mac uses Xcode; Linux uses the `swift:6.4.3-noble` image.
 - Swift Testing only (`import Testing`). `#expect` can't take a `mutating` call: hoist it into a `let`. Never spin `RunLoop.main` in a test. Give each test its own `TempDirectory`. Import what you use.
 - `swift test --filter` is a regex over `Target.Suite/test()` names.
+- Vision-backed tests are skipped on hosted CI ("needs a real Mac") and run on the Mac with `BUGEYE_REQUIRE_VISION=1`; `BUGEYE_RECORD_OCR=<dir>` records OCR fixtures; `BUGEYE_UPDATE_GOLDENS=1` rewrites TextCore goldens.
 
 ## Git and process
 
