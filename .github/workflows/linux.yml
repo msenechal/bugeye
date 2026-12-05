@@ -42,6 +42,13 @@ jobs:
           fetch-depth: 0  # the ownership check needs the merge base
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # A change to documentation only (docs/, design/, root *.md) can't change the portable tests or the
+      # format check: they are skipped and the job still reports. Ownership and guards always run.
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event_name == 'push' && github.event.before || '' }}
+        run: scripts/ci-scope.sh "$BASE" >> "$GITHUB_OUTPUT"
       - name: Folder ownership (contracts spec §3)
         if: github.event_name == 'pull_request'
         env:
@@ -50,9 +57,10 @@ jobs:
       # Build cache (CI speed amendment, wave-2-contracts ledger): only pushes to main and manual runs save
       # it; pull requests restore main's newest. Content-derived file times make the restored build exact.
       - name: Stamp file times from content
+        if: steps.scope.outputs.code == 'true'
         run: scripts/ci-mtimes.sh
       - name: Restore build cache
-        if: ${{ !inputs.clean }}
+        if: ${{ steps.scope.outputs.code == 'true' && !inputs.clean }}
         uses: actions/cache/restore@v5
         with:
           path: .build
@@ -60,8 +68,10 @@ jobs:
           restore-keys: linux-build-v1-swift-6.4.3-noble-
       - name: Portable tests
         id: tests
+        if: steps.scope.outputs.code == 'true'
         run: scripts/test-core.sh
       - name: Format
+        if: steps.scope.outputs.code == 'true'
         run: scripts/format.sh lint
       - name: Bug-class guards
         run: scripts/check-guards.sh
