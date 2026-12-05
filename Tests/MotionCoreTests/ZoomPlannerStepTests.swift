@@ -290,3 +290,45 @@ import Testing
                 fast: [MediaRange(start: 1.5, end: 5)], area: b.area))
     }
 }
+
+/// Final review I1–I3 (PR #40).
+@Suite struct ZoomPlannerReviewTests {
+    @Test func aBreakJustAfterAClickThatEndsAFlickDropsIt() {
+        // I1: the flick moves start past the click; the focus line 50 ms later must still drop the cluster (Z17).
+        var b = TimelineBuilder()
+        b.glide(4.7, 5, from: Point2D(x: 1400, y: 300), to: Point2D(x: 700, y: 300))
+        b.click(5, 700, 300)
+        b.focus(5.05, app: "a", name: "A")
+        #expect(ZoomPlanner.plan(timeline: b.file(), geometry: b.geometry, duration: 20).isEmpty)
+    }
+
+    @Test func aBreakAtTheClicksOwnTimeDropsIt() {
+        // I2: a break at the first anchor counts as after it (P5).
+        var b = TimelineBuilder()
+        b.click(5, 700, 300)
+        b.focus(5, app: "a", name: "A")
+        #expect(ZoomPlanner.plan(timeline: b.file(), geometry: b.geometry, duration: 20).isEmpty)
+        var two = TimelineBuilder()
+        two.click(5, 700, 300)
+        two.pause(5)
+        two.click(6, 720, 300)
+        #expect(ZoomPlanner.plan(timeline: two.file(), geometry: two.geometry, duration: 20).isEmpty)
+    }
+
+    @Test func anEmptyPointSizeMakesNoPlanAndNoAddedZoom() {
+        // I3: the contract fills pointSize; without it there is nothing to plan in (P8 revised).
+        var b = TimelineBuilder()
+        b.click(5, 700, 300)
+        let geometry = VideoGeometry(
+            pixelSize: Size2D(width: 2880, height: 1800), pointSize: Size2D(width: 0, height: 0), frameRate: 60)
+        #expect(ZoomPlanner.plan(timeline: b.file(), geometry: geometry, duration: 20).isEmpty)
+        let edit = RecordingEdit(capture: CaptureID(), duration: 20, geometry: geometry)
+        #expect(ZoomPlanner.addZoom(at: 1, in: edit, timeline: b.file()) == nil)
+    }
+
+    @Test func addZoomWithANonFiniteDurationIsNil() {
+        var edit = AddZoomTests.edit()
+        edit.duration = .nan
+        #expect(ZoomPlanner.addZoom(at: 1, in: edit, timeline: nil) == nil)
+    }
+}

@@ -14,11 +14,9 @@ public enum ZoomPlanner {
         public var lastAnchor: Double { anchors.last?.t ?? 0 }
     }
 
-    /// The recorded area in points; the pixel size when the geometry has no point size (plan P8).
-    public static func area(_ geometry: VideoGeometry) -> Size2D {
-        let points = geometry.pointSize
-        return points.width > 0 && points.height > 0 ? points : geometry.pixelSize
-    }
+    /// The recorded area in points. Empty when the geometry has none: then nothing is planned or added (plan P8,
+    /// revised by final review I3).
+    public static func area(_ geometry: VideoGeometry) -> Size2D { geometry.pointSize }
 
     // MARK: Step 2
 
@@ -166,12 +164,14 @@ public enum ZoomPlanner {
                 start = interval.end
                 moved = true
             }
-            if let line = inputs.breaks.filter({ $0 > start && $0 <= first }).max() {
+            if let line = inputs.breaks.filter({ $0 > start && $0 < first }).max() {
                 start = line
                 moved = true
             }
         }
-        let later = inputs.breaks.filter { $0 >= last && $0 > start }
+        // Breaks at or after the first click (P5; final review I1, I2). Between two clicks of a cluster there are
+        // none, so these are the click's own time and after the last click, even when a flick moved start past them.
+        let later = inputs.breaks.filter { $0 >= first }
         if let line = later.min(), line < start + e + ZoomRules.minimumHold { return nil }
         var holdEnd = cluster.lastActivity + ZoomRules.hold
         let floor = last + ZoomRules.breakHoldFloor
@@ -263,12 +263,12 @@ public enum ZoomPlanner {
     /// A 3 s manual segment at `t`, ended at the next segment's start and at the duration; nil inside a segment or
     /// with less than `ZoomSegment.minimumDuration` free.
     public static func addZoom(at t: Double, in edit: RecordingEdit, timeline: TimelineFile?) -> ZoomSegment? {
-        guard t.isFinite, t >= 0 else { return nil }
+        let area = area(edit.geometry)
+        guard t.isFinite, t >= 0, edit.duration.isFinite, area.width > 0, area.height > 0 else { return nil }
         if edit.zoom.contains(where: { $0.range.contains(t) }) { return nil }
         var end = min(t + ZoomRules.addZoomLength, edit.duration)
         if let next = edit.zoom.map(\.range.start).filter({ $0 >= t }).min() { end = min(end, next) }
         guard end - t >= ZoomSegment.minimumDuration - 1e-9 else { return nil }
-        let area = area(edit.geometry)
         let scale = edit.geometry.defaultZoom
         let pointer = PointerPath(timeline: timeline, area: area)
         let focus = clampedFocus(pointer.point(at: t + ZoomRules.ease), scale: scale, area: area)
