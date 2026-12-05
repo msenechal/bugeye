@@ -1,0 +1,105 @@
+@preconcurrency import AVFoundation
+import BugeyeCore
+import CoreGraphics
+import CoreVideo
+import Foundation
+import MacAdapters
+import Synchronization
+
+/// The one custom compositor for the preview and the MP4 export (export X1, §5.1): each source frame becomes a
+/// `CGImage`, the instruction's composer gives the frame's display list, and `DisplayListExecutor` draws it into the
+/// output buffer. Every request is finished exactly once, on the compositor's own serial queue, never on the main
+/// actor.
+final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
+    /// What happened to one request (plan P6).
+    enum Event: Hashable, Sendable { case started, finished, failed, cancelled }
+
+    enum Failure: Error, LocalizedError {
+        case noInstruction, noSourceFrame, noOutputBuffer, drawFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .noInstruction: "The composition has no composer instruction."
+            case .noSourceFrame: "The source frame is missing."
+            case .noOutputBuffer: "No output buffer."
+            case .drawFailed: "The frame couldn't be drawn."
+            }
+        }
+    }
+
+    private let queue = DispatchQueue(label: "dev.msenechal.bugeye.export.compositor", qos: .userInitiated)
+    /// Raised by `cancelAllPendingVideoCompositionRequests`: a request queued under an older generation is
+    /// finished as cancelled.
+    private let generation = Mutex(0)
+    private let composed = Mutex(0)
+
+    var sourcePixelBufferAttributes: [String: any Sendable]? { FrameSourceImages.bgraAttributes }
+
+    var requiredPixelBufferAttributesForRenderContext: [String: any Sendable] { FrameSourceImages.bgraAttributes }
+
+    func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
+
+    func startRequest(_ asyncVideoCompositionRequest: AVAsynchronousVideoCompositionRequest) {
+        let instruction = asyncVideoCompositionRequest.videoCompositionInstruction as? ComposerInstruction
+        instruction?.observer?(.started)
+        let ticket = generation.withLock { $0 }
+        let box = UncheckedBox(asyncVideoCompositionRequest)
+        queue.async { [self] in
+            let request = box.value
+            guard generation.withLock({ $0 }) == ticket else {
+                request.finishCancelledRequest()
+                instruction?.observer?(.cancelled)
+                return
+            }
+            do {
+                try render(request, instruction: instruction)
+                instruction?.observer?(.finished)
+            } catch {
+                request.finish(with: error)
+                instruction?.observer?(.failed)
+            }
+        }
+    }
+
+    func cancelAllPendingVideoCompositionRequests() {
+        generation.withLock { $0 += 1 }
+    }
+
+    /// Draws and finishes one request; throws (without finishing) when anything is missing.
+    private func render(_ request: AVAsynchronousVideoCompositionRequest, instruction: ComposerInstruction?) throws {
+        guard let instruction else { throw Failure.noInstruction }
+        guard let source = request.sourceFrame(byTrackID: instruction.sourceTrackID) else {
+            throw Failure.noSourceFrame
+        }
+        guard let output = request.renderContext.newPixelBuffer() else { throw Failure.noOutputBuffer }
+        let start = ContinuousClock.now
+        // Composition time is source time: the trim is the export session's time range, not a composition edit.
+        let list = instruction.composer.displayList(at: request.compositionTime.seconds)
+        guard let image = FrameSourceImages.cgImage(source), Self.compose(source: image, list: list, into: output)
+        else { throw Failure.drawFailed }
+        request.finish(withComposedVideoFrame: output)
+        let count = composed.withLock { count -> Int in
+            count += 1
+            return count
+        }
+        ExportLog.previewFrame(number: count, elapsed: ContinuousClock.now - start)
+    }
+
+    /// The per-frame work (plan P10): clears `buffer` to black and draws `list` into it, with `source` registered
+    /// as `FrameImage.id`. A list whose size differs from the buffer's is scaled to fill it. False when the buffer
+    /// can't be drawn into.
+    static func compose(source: CGImage?, list: DisplayList, into buffer: CVPixelBuffer) -> Bool {
+        FrameSourceImages.withContext(buffer) { context -> Bool in
+            let width = Double(context.width)
+            let height = Double(context.height)
+            context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            if list.size.width > 0, list.size.height > 0, list.size.width != width || list.size.height != height {
+                context.scaleBy(x: CGFloat(width / list.size.width), y: CGFloat(height / list.size.height))
+            }
+            DisplayListExecutor(images: { $0 == FrameImage.id ? source : nil })
+                .execute(list, in: context, contextIsFlipped: false)
+            return true
+        } ?? false
+    }
+}
