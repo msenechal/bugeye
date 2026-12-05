@@ -383,6 +383,12 @@ public enum TimelineReadError: Error, Hashable, Sendable {
 public struct TimelineFile: Hashable, Sendable {
     public var header: TimelineHeader
     public var lines: [TimelineLine]
+
+    /// So tests can build timelines in memory (Wave 2 contracts A8, N23).
+    public init(header: TimelineHeader, lines: [TimelineLine]) {
+        self.header = header
+        self.lines = lines
+    }
 }
 
 /// Reads a timeline: skips unknown kinds, unknown keys and lines it can't parse, refuses a version it doesn't

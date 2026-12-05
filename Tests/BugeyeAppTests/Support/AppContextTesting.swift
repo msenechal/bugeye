@@ -19,7 +19,7 @@ extension AppContext {
     static func testing(
         home: String, settings: InMemorySettingsStore = .init(), metadata: FakeFileMetadataStore = .init(),
         notifier: FakeNotifier = .init(), clipboard: FakeClipboard = .init(),
-        screenPermission: FakeScreenCapturePermission = .init(granted: true),
+        screenPermission: FakeScreenCapturePermission = .init(granted: true), llm: FakeLLM = .init(),
         modules: [any FeatureModule] = [GeneralModule()], policies: ActivationPolicyLog = ActivationPolicyLog()
     ) -> AppContext {
         let registry: FeatureRegistry
@@ -31,7 +31,7 @@ extension AppContext {
         return AppContext(
             home: home, registry: registry, settingsStore: settings, metadata: metadata, clipboard: clipboard,
             notifier: notifier, screenPermission: screenPermission,
-            general: GeneralSettings(store: settings, home: home),
+            general: GeneralSettings(store: settings, home: home), llm: llm,
             applyActivationPolicy: { policies.record($0) })
     }
 }

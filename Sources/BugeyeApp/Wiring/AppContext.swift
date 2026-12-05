@@ -27,6 +27,8 @@ final class AppContext {
     let documentWindows: DocumentWindows
     let termination: TerminationGate
     let hotkeyStatus: HotkeyStatus
+    /// The one Claude client `AppServices` builds (Wave 2 contracts A3, N7); the model is `general.settings.aiModel`.
+    let llm: any LLMClient
     #if DEBUG
         let debugCommands: DebugCommands
     #endif
@@ -37,7 +39,8 @@ final class AppContext {
     init(
         home: String, registry: FeatureRegistry, settingsStore: any SettingsStore, metadata: any FileMetadataStore,
         clipboard: any ClipboardWriter, notifier: any Notifier, screenPermission: any ScreenCapturePermission,
-        general: GeneralSettings, applyActivationPolicy: @escaping @MainActor (ActivationPolicy) -> Void
+        general: GeneralSettings, llm: any LLMClient,
+        applyActivationPolicy: @escaping @MainActor (ActivationPolicy) -> Void
     ) {
         self.home = home
         self.registry = registry
@@ -48,6 +51,7 @@ final class AppContext {
         self.notifier = notifier
         self.screenPermission = screenPermission
         self.general = general
+        self.llm = llm
         let bus = CaptureEventBus()
         captureEvents = bus
         router = ActionRouter()

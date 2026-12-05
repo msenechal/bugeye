@@ -11,7 +11,7 @@ import TextCore
 struct AppServices {
     static let modules: [any FeatureModule] =
         [GeneralModule()] + CaptureWiring.modules + QuickAccessWiring.modules + EditorWiring.modules
-        + RecordingWiring.modules + TextWiring.modules
+        + RecordingWiring.modules + TextWiring.modules + CaptionsWiring.modules + TimelineWiring.modules
 
     /// Why the app can't start: a programming error that tests catch first.
     enum LaunchError: Error, Equatable {
@@ -28,6 +28,8 @@ struct AppServices {
     let aiKey: AIKeySettings
     let context: AppContext
     let text: TextServices
+    /// The caption pipeline `CaptionsWiring` returns; the timeline's install takes it (Wave 2 contracts A3).
+    let captions: any CaptionPreparing
     /// Asks for notification permission; the shell calls it once at launch (contracts §4.4).
     let requestNotificationAuthorization: @Sendable () async -> Void
 
@@ -44,8 +46,8 @@ struct AppServices {
     }
 
     /// Builds the registry and the `AppContext`, then runs the installs in the order Capture, Quick Access,
-    /// Editor, Recording, Text. `extraInstall` runs after them (tests only). Throws on a registry conflict and on
-    /// any duplicate router, Settings-pane or debug-command registration.
+    /// Editor, Recording, Text, Captions, Timeline. `extraInstall` runs after them (tests only). Throws on a registry
+    /// conflict and on any duplicate router, Settings-pane or debug-command registration.
     init(
         settingsStore: any SettingsStore, secrets: any SecretStore, metadata: any FileMetadataStore, home: String,
         llm: (any LLMClient)? = nil, clipboard: any ClipboardWriter, notifier: any Notifier,
@@ -73,7 +75,7 @@ struct AppServices {
 
         let context = AppContext(
             home: home, registry: registry, settingsStore: settingsStore, metadata: metadata, clipboard: clipboard,
-            notifier: notifier, screenPermission: screenPermission, general: general,
+            notifier: notifier, screenPermission: screenPermission, general: general, llm: llm,
             applyActivationPolicy: applyActivationPolicy)
         self.context = context
         CaptureWiring.install(context)
@@ -81,6 +83,9 @@ struct AppServices {
         EditorWiring.install(context)
         RecordingWiring.install(context)
         text = TextWiring.install(context)
+        let captions = CaptionsWiring.install(context)
+        self.captions = captions
+        TimelineWiring.install(context, captions: captions)
         extraInstall(context)
 
         #if DEBUG

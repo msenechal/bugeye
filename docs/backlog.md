@@ -2,6 +2,12 @@
 
 Minor findings from final reviews, and work noticed but out of scope. Newest first. Each entry: date, source (PR or review), the finding, where.
 
+Wave 2 contracts (#33), final review Minor findings (5 Dec 2026):
+- M1: `CaptureFileWriter.move(…, identity: .keep, attributesFrom:)` gives the moved file `other`'s capture ID (spec-literal, documented, ledgered). Consider skipping `identityAttribute` from `other` under `.keep`, as an amendment, if a second caller appears; the timeline passes `.new`.
+- M4: `GifPlan.budgetedSize` keeps the spec's 16 px floor even when that leaves the total over `pixelBudget` (20 × 100 000 px at 60 s / 24 fps → 16 × 22 821). Only absurd aspect ratios reach it; decide whether the height should shrink further.
+- M6: `JSONValue` decodes an integral number as `.integer`, so `.number(1.0)` round-trips to `.integer(1)`. Harmless for schemas; document or compare numerically if a caller ever relies on it.
+- M7: `FakeMediaExporter` reports `GifPlan.outputSize` for GIFs without `budgetedSize`, so long GIFs report a larger size than the real exporter will.
+
 Wave 1 epics, moved from their ledgers by the wave-closing PR (5 Dec 2026, contracts K39). Each item keeps its source; the ledger named after each epic has the context.
 
 Capture (#28), from `docs/ledgers/wave-1-capture.md`:

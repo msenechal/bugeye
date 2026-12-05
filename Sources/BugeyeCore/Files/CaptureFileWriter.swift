@@ -144,7 +144,37 @@ public struct CaptureFileWriter: Sendable {
     /// Same volume: a no-replace rename, so every attribute follows. Another volume (`EXDEV`): a copy carrying the
     /// preserved attributes (P11) to a temp name in `folder`, a no-replace rename, then the source is removed.
     /// Returns the final URL. On failure the source is still there and no partial file remains in `folder`.
-    public func move(_ source: URL, into folder: URL, named name: String? = nil, identity: CaptureIdentity = .keep)
+    ///
+    /// With `other` (Wave 2 contracts A7, N22): every attribute of `other` that `isPreserved` is written onto `source`
+    /// first (an attribute `source` already has is replaced), then the identity as above; on failure `source` gets
+    /// back the attributes it had. An export uses it to keep its recording's provenance and `kMDItemWhereFroms`.
+    /// `other`'s identity is among those attributes: pass `.new(id)` unless the moved file should share it.
+    public func move(
+        _ source: URL, into folder: URL, named name: String? = nil, identity: CaptureIdentity = .keep,
+        attributesFrom other: URL? = nil
+    ) throws -> URL {
+        guard let other else { return try moveSettingIdentity(source, into: folder, named: name, identity: identity) }
+        let incoming = try preservedAttributes(of: other)
+        var previous: [String: Data?] = [:]
+        for name in incoming.keys { previous[name] = try metadata.value(name, at: source) }
+        do {
+            for (name, value) in incoming.sorted(by: { $0.key < $1.key }) {
+                try metadata.setValue(value, name, at: source)
+            }
+            return try moveSettingIdentity(source, into: folder, named: name, identity: identity)
+        } catch {
+            for (name, value) in previous {
+                if let value {
+                    try? metadata.setValue(value, name, at: source)
+                } else {
+                    try? metadata.removeValue(name, at: source)
+                }
+            }
+            throw error
+        }
+    }
+
+    private func moveSettingIdentity(_ source: URL, into folder: URL, named name: String?, identity: CaptureIdentity)
         throws -> URL
     {
         let name = name ?? source.lastPathComponent

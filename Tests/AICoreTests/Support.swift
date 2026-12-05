@@ -10,8 +10,8 @@ func fixture(_ name: String) throws -> Data {
 }
 
 /// Any JSON value, compared structurally, so key order and whitespace don't matter.
-enum JSONValue: Equatable, Decodable {
-    case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
+enum ParsedJSON: Equatable, Decodable {
+    case null, bool(Bool), number(Double), string(String), array([ParsedJSON]), object([String: ParsedJSON])
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.singleValueContainer()
@@ -23,15 +23,15 @@ enum JSONValue: Equatable, Decodable {
             self = .number(n)
         } else if let s = try? c.decode(String.self) {
             self = .string(s)
-        } else if let a = try? c.decode([JSONValue].self) {
+        } else if let a = try? c.decode([ParsedJSON].self) {
             self = .array(a)
         } else {
-            self = .object(try c.decode([String: JSONValue].self))
+            self = .object(try c.decode([String: ParsedJSON].self))
         }
     }
 
-    static func parse(_ data: Data) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: data)
+    static func parse(_ data: Data) throws -> ParsedJSON {
+        try JSONDecoder().decode(ParsedJSON.self, from: data)
     }
 }
 

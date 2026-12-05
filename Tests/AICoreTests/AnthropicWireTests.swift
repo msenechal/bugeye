@@ -34,7 +34,7 @@ import Testing
                 "content-type": "application/json",
                 "anthropic-beta": "server-side-fallback-2026-07-01",
             ])
-        #expect(try JSONValue.parse(http.body) == JSONValue.parse(fixture("request-key-test")))
+        #expect(try ParsedJSON.parse(http.body) == ParsedJSON.parse(fixture("request-key-test")))
     }
 
     @Test func imagesGoFirstAsBase64AndHaikuGetsNoFallback() throws {
@@ -51,7 +51,7 @@ import Testing
         let http = try AnthropicWire.httpRequest(for: request, apiKey: "k")
 
         #expect(http.headers["anthropic-beta"] == nil)
-        #expect(try JSONValue.parse(http.body) == JSONValue.parse(fixture("request-image-haiku")))
+        #expect(try ParsedJSON.parse(http.body) == ParsedJSON.parse(fixture("request-image-haiku")))
     }
 
     @Test func aResponseJoinsTextBlocksAndSkipsThinking() throws {
