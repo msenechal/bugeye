@@ -53,6 +53,7 @@ Plan rulings P1–P11 are in the plan. Every later deviation is recorded here as
 - Ruling (PR #49 final review M6): the grey round trip runs through the preview's composition (`aMidGreyFrameRoundTripsWithinTwoLevels`, the same compositor and composition the MP4 export uses); no MP4 copy of it. (cost if wrong: low.)
 - Ruling (claude-review on #42, Minor): the last-frame fallback applies only at or past the video track's end (`ComposerInstruction.videoEnd`, `FrameCompositor.mayReuseLastFrame`); a frame missing mid-video fails the request. Shipped in #49, which carries the same files, since a Minor doesn't warrant re-running #42's CI. (cost if wrong: none.)
 - Ruling (claude-review on #42, Minor): a superseded `PreviewComposition.update` returns silently, documented. (cost if wrong: none.)
+- Ruling (CI-speed request from the parent session, 5 Dec 2026): on hosted CI the export bar runs the same path on a 5 s 2560 × 1440 source and checks only the output (size, duration); the full 60 s run and its ≤ 60 s assertion run only where the bar is asserted, `BUGEYE_REQUIRE_ENCODER=1` (the Mac batch). The full run cost ~42 s of every macos job and asserted nothing there. The preview bar (15 ms, cheap) is unchanged. Branch `feat/wave2-export-ci-speed`. (cost if wrong: low; the hosted runner no longer prints a 60 s export time, the Mac batch measures it.)
 
 ## Speed bars (X6)
 
