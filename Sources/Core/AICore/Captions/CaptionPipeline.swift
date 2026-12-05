@@ -105,7 +105,7 @@ public struct CaptionPipeline: CaptionPreparing {
 
         // 5. Cues.
         let cues = motion.timedCues(cleanup.spans, transcript: transcript, duration: request.duration)
-        let (origin, outcomeNotice) = cleanup.outcome(engine: options.engine)
+        let (origin, outcomeNotice) = cleanup.outcome()
         return finish(
             CaptionResult(
                 transcript: transcript, cues: cues, origin: origin, notice: outcomeNotice,
@@ -272,7 +272,7 @@ public struct CaptionPipeline: CaptionPreparing {
         }
 
         /// Origin and notice over all chunks (§5.2's table).
-        func outcome(engine: CaptionCleanupEngine) -> (CaptionOrigin, CaptionNotice) {
+        func outcome() -> (CaptionOrigin, CaptionNotice) {
             let anyClaude = outcomes.contains(.claude)
             let anyOnDevice = outcomes.contains(.onDevice)
             let anyRaw = outcomes.contains(.raw)
@@ -286,7 +286,6 @@ public struct CaptionPipeline: CaptionPreparing {
             if anyClaude { return (.claude, .cleanedByClaude) }
             return (.onDevice, .cleanedOnDevice)
         }
-
     }
 
     /// §5.2's mapping, with S21: a 400 that the AI pane would call "couldn't reach" is a malformed request.
