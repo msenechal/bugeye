@@ -15,7 +15,7 @@ Trust this file and `git log` over memory.
 | final review | done | 9123a23 | fresh review: 0 Critical, 0 Important, 6 Minor; claude-review's second pass: 3 Minor (overlapping). Fixed M2 (deadline capped at a year), M3 (sub-2 px source kept), M4 (negative GIF side), M5 (test name), docs (test count 16); the three new tests failed first (compile on `maximumDeadline`, then values) |
 
 | 3–6 | done | 9d96f4f | PR 2 (#42). Not compiled here; manual macos runs 47527670303 (red: a test missed `import RecordingCore`), 47528010853 (green: every Export test ran, the H.264-gated ones included) |
-| PR 2 review | done | (this commit) | fresh final review: 0 Critical, 1 Important, 8 Minor. I1's test (`theTailPastTheLastVideoFrameStillDraws`) passed before the fix on run 47530994536, see ruling |
+| PR 2 review | done | 63df2e6 | fresh final review: 0 Critical, 1 Important, 8 Minor. I1's test (`theTailPastTheLastVideoFrameStillDraws`) passed before the fix on run 47530994536, see ruling |
 
 ## Rulings
 
