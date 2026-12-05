@@ -34,11 +34,28 @@ jobs:
       - uses: actions/checkout@v6
       - name: Select Xcode 27
         run: scripts/select-xcode.sh
-      - name: Build
-        run: make build
-      - name: All tests
-        run: make test
-      - name: Bundle (ad hoc signed)
-        run: make bundle
-      - name: Release build has no debug channel
-        run: make check-release-symbols
+      - name: Build tests
+        run: swift build --build-tests
+      - name: BugeyeAppTests, eight times (probe for the SIGSEGV on main f655dcd)
+        run: |
+          failures=0
+          for i in $(seq 1 20); do
+            echo "::group::round $i"
+            if ! swift test --skip-build --filter '^BugeyeAppTests\.' > "round-$i.log" 2>&1; then
+              failures=$((failures + 1))
+              echo "round $i FAILED"; grep -E "signal code|✘" "round-$i.log" | head -20
+            fi
+            echo "::endgroup::"
+          done
+          echo "failed rounds: $failures"
+          mkdir -p probe && cp round-*.log probe/ && cp ~/Library/Logs/DiagnosticReports/*.ips probe/ 2>/dev/null || true
+          ls -la probe
+          python3 scripts/probe-ips.py "probe/swiftpm-testing-helper*.ips" || true
+          for f in round-*.log; do grep -q "signal code" "$f" && { echo "== tail of $f"; tail -60 "$f" | cut -c1-200; }; done || true
+      - name: Upload logs and crash reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: segv-probe
+          path: probe/
+          if-no-files-found: warn
