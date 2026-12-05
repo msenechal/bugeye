@@ -43,4 +43,33 @@ import Testing
 
     @Test func onOneVolume() throws { try run(crossVolume: false) }
     @Test func acrossVolumes() throws { try run(crossVolume: true) }
+
+    /// Final review I2: a failing move gives the source back exactly the attributes it had, on real xattrs.
+    @Test func onFailureTheSourceIsRestored() throws {
+        let dir = try TempDirectory("writer-xattr-restore")
+        defer { dir.remove() }
+        let recording = dir.file("Recording.mp4")
+        try Data("movie".utf8).write(to: recording)
+        try store.setValue(Data(recordingID.utf8), CaptureFileWriter.identityAttribute, at: recording)
+        try store.setValue(Data(#"{"app":"Keynote"}"#.utf8), "dev.msenechal.bugeye.provenance", at: recording)
+        try store.setValue(Data("plist".utf8), CaptureFileWriter.whereFromsAttribute, at: recording)
+
+        let export = dir.file("Recording (edited).mp4")
+        try Data("edited".utf8).write(to: export)
+        try store.setValue(Data("mine".utf8), "dev.msenechal.bugeye.provenance", at: export)
+        let before = try store.names(at: export).filter(CaptureFileWriter.isPreserved)
+
+        var writer = CaptureFileWriter(metadata: store)
+        writer.nativeNoReplace = { _, _ in EACCES }
+        #expect(throws: CaptureFileWriter.RenameFailed(errno: EACCES)) {
+            try writer.move(
+                export, into: dir.url.appendingPathComponent("dest"), identity: .new(CaptureID()),
+                attributesFrom: recording)
+        }
+        #expect(try Data(contentsOf: export) == Data("edited".utf8))
+        #expect(try store.names(at: export).filter(CaptureFileWriter.isPreserved) == before)
+        #expect(try store.value("dev.msenechal.bugeye.provenance", at: export) == Data("mine".utf8))
+        #expect(try store.value(CaptureFileWriter.identityAttribute, at: export) == nil)
+        #expect(try store.value(CaptureFileWriter.whereFromsAttribute, at: export) == nil)
+    }
 }
