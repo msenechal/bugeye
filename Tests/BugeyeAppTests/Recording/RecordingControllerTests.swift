@@ -376,7 +376,7 @@ final class FakeSurfaces: RecordingSurfaces {
         recorder.callbacks.firstFrame(990, Date(timeIntervalSince1970: 1_795_788_192))
         await settle { FileManager.default.fileExists(atPath: self.takeTimelinePath(recorder)) }
         rig.controller.toggle()
-        await settle { rig.controller.flow.state == .idle }
+        await settle { rig.controller.flow.state == .idle && seen.text != nil }
         let text = try #require(seen.text)
         #expect(text.contains("\"k\":\"end\""))
         _ = subscription
