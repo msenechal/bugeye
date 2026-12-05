@@ -70,6 +70,7 @@ Nothing yet.
 
 ## Backlog
 
+- 2026-12-05, claude-review on #47: the filmstrip serves its queue first in, first out; serve the newest (visible) requests first after a fast scroll.
 - 2026-12-05, #47 final review M7: the filmstrip makes a new asset and generator per frame and its cache has no bound; reuse one generator, bound the cache.
 - 2026-12-05, #44 final review M5: show the Quick GIF panel before loading, with a placeholder summary.
 - 2026-12-05, #44 final review M6: a test with a window export and a Quick GIF running together (one quit alert); a test where the preparer ignores cancellation (the `!isClosed` guard).

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The window's content: forwards §5.2's keys to the session unless the caption field is editing.
 @MainActor
-final class TimelineContentView: NSView {
+final class TimelineContentView: NSView, NSMenuItemValidation {
     weak var controller: TimelineWindowController?
 
     override var acceptsFirstResponder: Bool { true }
@@ -34,7 +34,7 @@ final class TimelineContentView: NSView {
     @objc func zoomOut(_ sender: Any?) { controller?.zoomOut(sender) }
     @objc func zoomToFit(_ sender: Any?) { controller?.zoomToFit(sender) }
 
-    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         controller?.validateMenuItem(menuItem) ?? false
     }
 }
