@@ -114,36 +114,36 @@ enum SpeechSynthesis {
             sink.state.withLockUnchecked { $0.error = $0.error ?? TimedOut() }
             sink.finish()
         }
-        await withExtendedLifetime(synthesizer) {
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                let already = sink.state.withLockUnchecked { state -> Bool in
-                    state.continuation = done
-                    return state.finished
-                }
-                if already { done.resume() }
-                synthesizer.write(utterance) { buffer in
-                    guard let pcm = buffer as? AVAudioPCMBuffer else { return }
-                    if pcm.frameLength == 0 { return sink.finish() }
-                    sink.state.withLockUnchecked { state in
-                        do {
-                            if state.file == nil {
-                                state.sampleRate = pcm.format.sampleRate
-                                state.bytesPerFrame = Double(pcm.format.streamDescription.pointee.mBytesPerFrame)
-                                state.file = try AVAudioFile(
-                                    forWriting: url, settings: pcm.format.settings,
-                                    commonFormat: pcm.format.commonFormat, interleaved: pcm.format.isInterleaved)
-                            }
-                            try state.file?.write(from: pcm)
-                            state.frames += Double(pcm.frameLength)
-                        } catch {
-                            state.error = error
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            let already = sink.state.withLockUnchecked { state -> Bool in
+                state.continuation = done
+                return state.finished
+            }
+            if already { done.resume() }
+            synthesizer.write(utterance) { buffer in
+                guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+                if pcm.frameLength == 0 { return sink.finish() }
+                sink.state.withLockUnchecked { state in
+                    do {
+                        if state.file == nil {
+                            state.sampleRate = pcm.format.sampleRate
+                            state.bytesPerFrame = Double(pcm.format.streamDescription.pointee.mBytesPerFrame)
+                            state.file = try AVAudioFile(
+                                forWriting: url, settings: pcm.format.settings,
+                                commonFormat: pcm.format.commonFormat, interleaved: pcm.format.isInterleaved)
                         }
+                        try state.file?.write(from: pcm)
+                        state.frames += Double(pcm.frameLength)
+                    } catch {
+                        state.error = error
                     }
-                } toMarkerCallback: { markers in
-                    sink.state.withLockUnchecked { $0.markers += markers }
                 }
+            } toMarkerCallback: { markers in
+                sink.state.withLockUnchecked { $0.markers += markers }
             }
         }
+        // Keeps the synthesizer alive until the write ends (final review of #48, I6).
+        withExtendedLifetime(synthesizer) {}
         timer.cancel()
         let state = sink.state.withLockUnchecked { state -> Sink.State in
             state.file = nil
