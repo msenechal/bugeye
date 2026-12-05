@@ -18,7 +18,8 @@ public struct SpeechRun: Hashable, Sendable {
 public enum SpeechWords {
     /// Each run with a time range gives words: its text split on whitespace; one token takes the run's range, several
     /// share it in proportion to their character counts. A run without a range, or of punctuation only, is appended to
-    /// the previous word's text (before any word, it is put in front of the next one). Words are sorted by start and
+    /// the previous word's text (before any word, it is put in
+    /// front of the next one; if no word follows, it is dropped). Words are sorted by start and
     /// made non-overlapping: a word starting before the previous one ends starts at that end.
     public static func words(from runs: [SpeechRun]) -> [SpokenWord] {
         var words: [SpokenWord] = []
