@@ -1,0 +1,204 @@
+# Wave 2: The timeline window
+
+**Status:** draft for approval · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass → Mac batch → manual pass
+
+The timeline window is where a recording is edited: it grows `design/04`'s trim window into one window with a preview, a filmstrip with trim handles, a **Zoom** lane and a **Captions** lane, an inspector, and an **Export…** sheet. It opens on a recording from Quick Access, with the automatic zoom plan already in place; captions arrive while you work. Exports are delivered like captures. This epic owns the window, its editing model, the per-recording store, delivery, and the wiring that installs the motion engine, the caption pipeline and the exporter (`docs/specs/2026-12-05-wave-2-contracts.md`; motion, captions and export are their own specs).
+
+## 1. Decisions
+
+| # | Decision |
+|---|---|
+| B1 | Zoom segments are planned after recording, shown on the timeline, dragged, deleted or added, previewed, and baked in on export. The default plan must look good with no edits. |
+| B2 | Captions come from the caption pipeline (on-device transcription, cleanup on device or by Claude, fallbacks); the window shows what happened in one line. |
+| B3 | English only. |
+| B4 | One window: trim the ends, edit zoom segments, edit caption text and timing, preview, export MP4 (captions off / burned in / `.srt`) or GIF. No transcript cutting, no silence cuts. |
+
+Rulings (cost if wrong in brackets):
+
+| # | Ruling | Why |
+|---|---|---|
+| L1 | **Entry points:** Quick Access's primary button `Edit` on recordings (and double-click), and Open Last Capture on a recording (`router.onOpen(.recording)`). One window per capture: opening it again brings it forward. | `design/04` §1.7 put Trim there; the editor uses `Edit` for screenshots, so one word for "open it to change it". [Low] |
+| L2 | **The window is usable at once:** video, trim and the zoom plan (pure, instant) appear immediately; captions are prepared in the background on the first open (captions S1) and fill the lane when ready. Export works meanwhile, with the captions there are. | You never wait on transcription to trim or zoom. [Low] |
+| L3 | **No Save:** the document (`RecordingEdit`) autosaves 1 s after each change and when the window closes, under the capture's identity (contracts N12), written to a temp name and renamed. Reopening restores everything. | It is an edit list, never the movie; the movie only changes by exporting a new file. [Low] |
+| L4 | **Undo is per window**, up to 100 steps, each a whole-document snapshot; one user action is one step (a drag is one step, at its end). | Simple and exact; documents are small. [Low] |
+| L5 | **Exports are new captures**, never a change to the source: `<source stem> (edited).mp4` and `<source stem>.gif`, ` (2)` on a clash (the writer), delivered like a recording (save folder or temp per the Capture pane's toggles, clipboard, badge, `created`), and the window stays open. | `design/04` §1.7 and §5.3 ("name copies after the recording"). [Low] |
+| L6 | **The `.srt` sidecar** is moved beside the delivered MP4 with the same stem; a stale `.srt` of exactly that name is replaced. It is not a capture (no identity, no thumbnail). | Players load `<movie>.srt` only by name. [Low: a stale sidecar of a deleted export is overwritten.] |
+| L7 | **The preview always shows captions burned in** and plays only inside the trim. | You check captions where they'll be; the sheet decides whether they're exported. [Low] |
+| L8 | **A caption result that arrives after you edited captions is not applied**; the lane says so and ⋯ → Redo Captions replaces yours on request. An automatic result applied to an untouched track is not an undo step: it replaces the captions in every undo snapshot too. | Late async results never overwrite newer state (`design/11` §6). [Low] |
+| L9 | **Recordings without a timeline** (timeline off, recovered takes, exported copies) open with no automatic zoom and a one-line note; Add Zoom still works, centred. | Exports have no timeline by design (contracts N12). [Low] |
+| L10 | **While a zoom segment is selected and the preview is paused, the preview shows the frame unzoomed with a yellow frame** marking that segment's view; dragging the frame sets its focus. | The one direct way to say "zoom here". [Low] |
+| L11 | **The export sheet remembers** its format and choices (`timeline.*`, `recording.gifWidth`, `recording.gifFps`). Captions export defaults to `Off`. | `design/04` §1.8 remembered GIF choices. [Low] |
+| L12 | **One export at a time per window.** Closing the window or quitting during an export asks first. | A window owns its export's lifetime. [Low] |
+| L13 | **The window follows its file:** `moved` and `saved` update its URL; `deleted` closes it, cancels its work and deletes its edit and transcript. | Quick Access can save or delete a recording while it is open (`design/04` §2.13's `MediaWindows`). [Low] |
+| L14 | **The portable `TimelineSession`** owns every decision (opening, preparation, editing, export flow, delivery) as testable code; AppKit only draws and forwards input. | Wave 1's reducer lesson (`design/04` §5.3). [Low] |
+
+## 2. Scope
+
+In scope: `TimelineModule`; the window (preview, transport, lanes, inspector, ⋯ menu, export sheet); `TimelineSession`, `TimelineEditor`, `TimelineLayout`, `TimelineTime`, `TimelineStrings`, `TimelineSettings`, `EditStore`, `TimelineDelivery`, `ExportNaming`; filmstrip; main-menu integration; termination; debug commands; `TimelineWiring` (which installs `Motion()`, the caption pipeline from `CaptionsWiring` and `MediaExporter`).
+
+Out of scope: zoom planning, caption timing and frame drawing (motion); transcription and cleanup (captions); encoding and the compositor (export); a Settings pane (none in this epic); multi-range cuts and silence cuts (M13); a GIF recording format (contracts N14).
+
+## 3. Uses from the contracts
+
+From `docs/specs/2026-12-05-wave-2-contracts.md`:
+- §4.1–4.2: `RecordingEdit` (+ `normalized()`, `minimumTrim`), `ZoomSegment`, `CaptionCue`, `CaptionOrigin`, `MediaRange`, `VideoGeometry`, `MotionEngine` (`zoomPlan`, `zoomSegment(at:)`, `captionLines`, `subtitles`, `composer`), `ComposerRequest`, `FrameComposing`, `FakeMotionEngine`, `FakeFrameComposer`.
+- §4.3: `CaptionPreparing`, `CaptionRequest`, `CaptionStage`, `CaptionResult`, `CaptionNotice.message`, `FakeCaptionPreparer`.
+- §4.5: `GifPlan`, `MediaExporting`, `ExportJob`, `ExportFormat`, `CaptionExport`, `GifWidth`, `ExportOutput`, `ExportError` (descriptions), `FakeMediaExporter`.
+- §4.7: `TimelineWiring.install(_:captions:)`.
+- Export's `PreviewComposition` (`playerItem`, `update`) and `MediaExporter` (export §4), used only by the window and the wiring.
+- Wave 1 contract: `CaptureEventBus`, `CaptureItem`, `CaptureEvent` (`previewMaxWidth`), `CaptureFileWriter.move` (+ its errors), `CaptureFolders`, `OutputSettings`, `OutputStrings`, `ClipboardWriter`, `Notifier`, `ThumbnailDecorations` (`mediaBadge`), `ActionRouter` (`onQuickAccessAction`, `onOpen`), `QuickAccessActionSpec` (`.primary`), `DocumentWindows`, `MainMenu` selectors, `TerminationGate` (`addAsk`, `addFinish`), `NightChrome`, `DebugCommands`, `MediaTime`, `EventTimeline.url`, `TimelineReader`, `TextMeasuring` + `CoreTextMeasurer`, `PixelBufferImages`, `FakeGate`, `AppContext.testing`.
+
+## 4. Settings
+
+No pane. Keys this epic writes (contracts §6):
+
+| Key | Type | Default |
+|---|---|---|
+| `timeline.exportFormat` | String: `mp4`, `gif` | `mp4` |
+| `timeline.captionExport` | String: `off`, `burnedIn`, `sidecar` | `off` |
+| `timeline.gifCaptions` | Bool | false |
+| `recording.gifWidth` | Int: 480, 720, 0 (original) | 480 |
+| `recording.gifFps` | Int: 10, 15, 24 | 15 |
+
+Invalid values fall back to defaults.
+
+## 5. Behaviour
+
+### 5.1 Opening
+
+1. `Edit` (Quick Access primary, id `timeline.edit`, order 0, kinds `[.recording]`), double-click, or Open Last Capture on a recording → `TimelineSession.open(item)`. An open window for that capture comes forward instead.
+2. Off the main actor: load the asset (duration, first video track's natural size and nominal frame rate); read the timeline (`EventTimeline.url(for: item.id)`, `TimelineReader`; any failure → none); read `Edits/<id>.edit.json` and `Transcripts/<id>.transcript.json` (unknown version or unreadable → none). Not readable, no video track, or not ready within 10 s → alert `Couldn't open this recording` / `It may have been moved, deleted or damaged.` / `OK`; no window.
+3. Geometry: `pixelSize` = natural size; `pointSize` = the timeline header's area size, else `pixelSize ÷ item.pixelsPerPoint`; `frameRate` = nominal (30 if unknown).
+4. Document: the stored one (`normalized()`), else a new `RecordingEdit` whose `zoom = motion.zoomPlan(timeline:geometry:duration:)` (empty without a timeline).
+5. The window opens (`documentWindows.opened()`), the preview at the trim start, nothing selected.
+6. If `captionOrigin == .none` and `!captionsEdited`: preparation starts (§5.3).
+
+### 5.2 The window
+
+Standard titled, closable, resizable, miniaturizable window, dark appearance, NightChrome tokens; title = the file name (`Recording 2026-12-05 at 10.03.12.mp4`); default 1080 × 720 pt, minimum 760 × 560, centred on first show, frame remembered per window by AppKit's autosave name `Timeline`. Top to bottom:
+
+1. **Preview** (fills the remaining height): the composed video (export §4, L7), aspect fit on black. Click toggles play.
+2. **Transport bar** (40 pt): play/pause button (SF Symbols `play.fill` / `pause.fill`, tooltip `Play (Space)` / `Pause (Space)`); time `0:12.4 / 1:30.0` (playhead / source duration, `TimelineTime`); flexible space; `Add Zoom` (tooltip `Add a zoom at the playhead (Z)`); `Add Caption` (tooltip `Add a caption at the playhead (C)`); `⋯` (tooltip `More`); `Export…` (accent, tooltip `Export a video or GIF (⌘E)`).
+3. **Lanes** (ruler 20 pt, `Video` 52 pt filmstrip, `Zoom` 28 pt, `Captions` 36 pt; a 64 pt label column on the left with `Video`, `Zoom`, `Captions`), then the **status line** (18 pt), then the **inspector** (64 pt).
+
+**Lanes.** Time runs left to right across the lanes' width (`TimelineLayout`); View ▸ Zoom In / Zoom Out / Zoom to Fit (⌘= ⌘− ⌘0, the shell's main-menu selectors) scale it ×1.5 / ÷1.5 / back to fit, with horizontal scrolling. The ruler shows ticks every 1, 5, 10, 30 or 60 s (the smallest step leaving ≥ 60 pt between labels), labelled `TimelineTime` without tenths. The filmstrip shows frames every 80 pt, generated off the main actor and cached. The trim is two accent-yellow handles 8 pt wide on the filmstrip; outside the trim every lane is dimmed (black 50 %). **Zoom blocks**: accent fill 35 %, 1 pt accent border, label `2×` (`1.25×`, `1.5×`, `2×`, `2.5×`; `2× · follow` when following). **Caption blocks**: white 12 % fill, its text in one line, cut with `…`; empty text shows `(empty)`. The selected block has a 2 pt white border. The playhead is a 1 pt white line through all lanes with a handle on the ruler.
+
+**Status line:** the captions line (§5.3), else the zoom note: without a timeline `No pointer activity was recorded, so nothing is zoomed automatically.`; with a timeline and an empty plan `No clicks to zoom on. Use Add Zoom to add one.` Otherwise empty.
+
+**Inspector**, by selection:
+- None: `Drag the yellow handles to trim. Click a zoom or a caption to edit it.`
+- Zoom: label `Zoom`; a segmented control of `geometry.zoomChoices` (`1.5×` `2×` `2.5×`, or `1.25×` `1.5×`); checkbox `Follow the pointer`; its range `0:12.4 – 0:16.0`; hint `Drag the yellow frame in the preview to choose where it zooms.`; button `Delete`.
+- Caption: a text field (placeholder `Caption text`, at most 84 characters, Return commits, no newlines), counter `<n>/84`, its range, button `Delete`.
+
+**⋯ menu:** `Re-plan Zoom` (disabled without a timeline) · `Remove All Zooms` · separator · `Redo Captions` (disabled while preparing) · `Remove All Captions` · separator · `Reset Trim`.
+
+**Keys** (when the caption field isn't editing): Space play/pause; ← / → one frame; ⇧← / ⇧→ one second; I / O set the trim start / end at the playhead; Z Add Zoom; C Add Caption; Delete or ⌫ delete the selection; Esc deselect; ⌘E Export…; ⌘Z / ⇧⌘Z through Edit ▸ Undo / Redo (the shell's main menu); Edit ▸ Delete deletes the selection.
+
+**Mouse:** click or drag on the ruler or filmstrip moves the playhead (pausing playback); drag a trim handle; click a block to select it; drag its body to move it, within 6 pt of an edge to resize it; edges snap to the playhead, the trim and other blocks' edges within 6 pt; double-click an empty spot of the Zoom lane = Add Zoom there; of the Captions lane = Add Caption there. With a zoom selected and paused, drag the yellow frame in the preview (L10).
+
+### 5.3 Captions preparation
+
+`TimelineSession` calls `captions.prepare(CaptionRequest(movie:, capture:, duration:, timeline:, transcript: cached))` in a task with a generation number; the window's close cancels it. While it runs the status line shows the stage: `Reading the screen…` · `Downloading the English speech model… <n> %` (`Downloading the English speech model…` without a fraction) · `Transcribing… <n> %` · `Cleaning up captions… <n> %` (`<n>` = whole percent). On the result, if the generation still matches and the window is open:
+- The transcript, when present, is cached (`Transcripts/<id>.transcript.json`).
+- `!captionsEdited`: captions, `captionOrigin` replaced (L8: also in every undo and redo snapshot); the status line shows `result.notice.message`.
+- `captionsEdited`: nothing replaced; status `Captions were ready, but you had already edited yours. Use ⋯ → Redo Captions to replace them.`
+
+**Redo Captions** runs the same with the cached transcript (or none), and on its result replaces the captions whatever `captionsEdited` says, sets it false, and records one undo step.
+
+### 5.4 Editing (`TimelineEditor`, portable)
+
+Every operation takes the document and returns it normalised (contracts N4); the session pushes one undo step per committed operation (L4). Drags show live and commit once at mouse-up.
+
+| Operation | Rule |
+|---|---|
+| Trim start / end | start ∈ [0, end − 0.1], end ∈ [start + 0.1, duration]. I / O at the playhead follow the same clamps. Reset Trim = the whole source. |
+| Move a zoom | keeps its length; stops against its neighbours and [0, duration]. |
+| Resize a zoom | start edge ∈ [previous end, end − 1], end edge ∈ [start + 1, next start or duration]. |
+| Scale, follow, focus | scale from `zoomChoices`; focus clamped into the area. |
+| Add Zoom at `t` | `motion.zoomSegment(at:in:timeline:)`; nil → system beep, nothing else. The new segment is selected. |
+| Any change to a zoom | sets `isAutomatic` false. |
+| Re-plan Zoom | removes every automatic segment, adds the new plan's segments that don't overlap a user segment. One step. |
+| Remove All Zooms / Captions | one step each. |
+| Move / resize a caption | as zooms, with a 0.3 s minimum and its caption neighbours. |
+| Caption text | committed on Return or when the field ends editing; whitespace normalised. |
+| Add Caption at `t` | range [t, t + 2], ended at the next cue's start; inside a cue or less than 0.3 s free → beep. Kind `manual`, text empty, selected, the field focused. |
+| Deselecting an empty caption | deletes it; together with its Add it leaves no undo step. |
+| Delete | removes the selection. |
+| Any caption change | sets `captionsEdited` true. |
+
+The preview's composer is rebuilt off the main actor after each committed change and at most 10 times a second during a drag (`motion.composer(ComposerRequest(edit:, timeline:, outputSize: PreviewComposition.renderSize(…), burnCaptions: true, measurer: CoreTextMeasurer()))`, then `PreviewComposition.update`); only the newest build is applied (generation check). With a zoom selected and paused, the composer is built from the document without zooms and the yellow frame is drawn over the preview (L10).
+
+**Playback** plays from the playhead, or from the trim start if the playhead is outside the trim, and stops at the trim end.
+
+### 5.5 Exporting
+
+**Export…** (⌘E) opens a sheet `Export`:
+- `Format`: segmented `MP4` | `GIF`.
+- MP4: `Captions`: segmented `Off` | `Burned in` | `.srt file`.
+- GIF: `Width`: `480 px` | `720 px` | `Original`; `Frame rate`: `10 fps` | `15 fps` | `24 fps`; checkbox `Burn in captions`.
+- With no non-empty caption, the caption controls are disabled with the note `No captions yet.`
+- Summary line: MP4 `<w> × <h> · <duration>`; GIF `<w> × <h> · <fps> fps · <duration>` (`GifPlan.budgetedSize(GifPlan.outputSize(…))`), `<duration>` = `MediaTime.text(seconds: trim.duration)`.
+- Buttons `Cancel` and `Export` (default). Choices are saved on Export (L11).
+
+On Export the sheet shows a progress bar, `Exporting… <n> %` and `Cancel`. The session: creates `CaptureFolders.temp/Export-<uuid>/`; stem (`ExportNaming`): MP4 `<source stem> (edited)` (no second ` (edited)` if the stem already ends with it), GIF `<source stem>`; runs `exporter.export(ExportJob(…, composer: { size in motion.composer(ComposerRequest(edit: snapshot, timeline:, outputSize: size, burnCaptions: <choice>, measurer: CoreTextMeasurer())) }, subtitles: sidecar ? motion.subtitles(snapshot) : nil))` on the document as it was at Export; then delivers (§5.6); then removes the work folder. Cancel → task cancelled, the sheet closes, nothing delivered.
+
+Failures: an `ExportError` other than `cancelled` → the sheet closes and an alert on the window: `Couldn't export` / `<errorDescription>` / `OK`.
+
+Closing the window during an export: alert `Stop the export?` / `The export in progress will be cancelled.` / `Stop Export`, `Keep Exporting` (default). Quitting: the same alert from the termination gate's `addAsk`, app-modal; `Keep Exporting` cancels the quit.
+
+### 5.6 Delivery (`TimelineDelivery`, portable)
+
+As Wave 1's `RecordingDelivery`, in order, file work off the main actor:
+1. `CaptureFileWriter.move(output.file, into: folder, named: output.file.lastPathComponent, identity: .new(id))`, `folder` = the save folder if `OutputSettings.saveToFolder`, else the temp folder; a missing, unwritable or full-of-names save folder → the temp folder and `OutputStrings` `Couldn't save to folder` notice. The temp folder refusing too → alert `Couldn't export` / the writer error's description.
+2. Sidecar (L6): `<final stem>.srt` beside it (an existing file of that name is removed first).
+3. Clipboard: the file reference, if `OutputSettings.copyToClipboard`.
+4. Decoration: `mediaBadge("▶ " + MediaTime.text(seconds: duration))` for an MP4, `mediaBadge("GIF")` for a GIF (`from: "timeline"`).
+5. `created` with `CaptureItem(id:, fileURL:, isSaved:, kind: .recording | .gif, createdAt: now, pixelsPerPoint: source × output width ÷ source width, duration:)`, `preview: output.preview`, origin `timeline`.
+
+### 5.7 Files and identity (`EditStore`)
+
+- `<Application Support>/dev.msenechal.bugeye/Edits/<id>.edit.json` (`RecordingEdit`, JSON, sorted keys) and `Transcripts/<id>.transcript.json` (`SpeechTranscript`). Written to `.<name>.tmp` in the same folder, then `rename(2)` (not a capture file; no `.atomic`, per the guards). Off the main actor, serialised per capture.
+- Subscribes to the bus: `moved` / `saved` update an open window's URL and title; `deleted` of a `.recording` deletes both files and closes its window, cancelling its preparation and export (L13).
+- Quit: `addFinish` flushes pending saves.
+
+### 5.8 Debug commands and logging
+
+Debug builds, through `context.debugCommands`: `timeline.open <file name | last>` → `ok` or `error: <reason>`; `timeline.state` → `[{"file":…,"trim":[s,e],"zooms":n,"automaticZooms":n,"captions":n,"origin":…,"notice":…,"preparing":bool,"exporting":fraction|null}]`; `timeline.set <file name> <RecordingEdit JSON>` → replaces the document (one undo step); `timeline.export <file name> <mp4-off | mp4-burn | mp4-srt | gif-<480|720|original>-<10|15|24>[-captions]>` → `started`; `timeline.lastExport` → `running`, the delivered file name, or `error: <description>`.
+
+Logger category `timeline`: `open <file name> timeline=<bool> zooms=<n>` · `captions <origin> <n> cues` · `captions discarded (edited)` · `export <format> started` · `delivered <file name>` · `export failed: <error>` · `closed <file name>`. Never logged: caption text.
+
+## 6. Architecture
+
+| Target | Content |
+|---|---|
+| `RecordingCore` (`Timeline/`, portable) | `TimelineModule` (id `timeline`, the `timeline.edit` spec), `TimelineStrings`, `TimelineSettings`, `TimelineTime` (`m:ss.t`, `h:mm:ss.t` from an hour, truncating), `TimelineEditor`, `UndoStack`, `TimelineLayout` (time ↔ x, ticks, hit testing, snapping), `ExportNaming`, `EditStore`, `TimelineDelivery`, `TimelineSession` (`@MainActor`; ports: `MotionEngine`, `CaptionPreparing`, `MediaExporting`, a `MovieInfo` port for step 2's asset facts, the store, the bus, writer, clipboard, notifier, decorations, settings, a `now` clock) |
+| `BugeyeApp` (`Timeline/`) | The window code reaches export's `PreviewComposition` only through three closures it is built with (`makePlayerItem`, `update`, `renderSize`), so it compiles and is tested before export's PRs land; the wiring passes the real ones. `TimelineWindows` (one controller per capture), `TimelineWindowController`, `PreviewView` (`AVPlayerLayer` + the yellow-frame overlay), `LanesView` (AppKit drawing from `TimelineLayout`), `InspectorView`, `ExportSheet` (SwiftUI), `FilmstripLoader`, `AssetMovieInfo` (the `MovieInfo` adapter), `DebugTimelineCommands.swift` |
+| `BugeyeApp` (`Wiring/TimelineWiring.swift`) | `modules = [TimelineModule()]`; `install(context, captions:)` builds `TimelineWindows` with `Motion()`, `captions`, `MediaExporter()`, `PreviewComposition`; registers the Quick Access handler (`state`: enabled for `.recording`), `onOpen(.recording)`, the termination participants, the store's bus subscription, the debug commands; retains them. Nothing shown at install. |
+
+Main thread: windows, the session's state, the bus. Asset loading, timeline and document reads and writes, composer builds, filmstrip frames, exports and delivery file work run off it.
+
+## 7. Testing
+
+- **Linux:** `TimelineEditor`, one test per §5.4 row and its clamps; `UndoStack` (limit, drag = one step, add + empty delete = none, L8's snapshot rewrite); `TimelineLayout` (time ↔ x at fit and zoomed, tick steps, hit testing of edges vs bodies, snapping); `TimelineTime`; `ExportNaming` (both formats, existing ` (edited)`); `EditStore` (round trip, unknown version ignored, temp-then-rename leaves no temp file, deletion on `deleted`, serialised writes); `TimelineDelivery` (every step and the folder fallbacks, the `.srt` beside the delivered name, the badge text, `created` fields; a writer failure path); `TimelineSession` with fakes: open (new, stored, unreadable, timeline missing → note), preparation (stages to status strings, result applied, discarded after an edit, cancelled at close, Redo Captions), export flow (sheet choices saved, progress, cancel, error alert, close and quit while exporting), `moved` / `deleted` during work, a late composer build discarded; every string in §5 character for character.
+- **macOS CI:** the window's layout at the minimum size (nothing negative, `design/11` §6); keys reach the session (Space, arrows, I/O, Z, C, Delete, Esc, ⌘E) and the caption field swallows them while editing; Edit ▸ Undo/Redo and View ▸ Zoom In/Out/Fit reach the window through the responder chain; the sheet's controls and disabled states; the yellow frame drag sets the focus; `TimelineWiring` with `AppContext.testing` registers the Quick Access action and the opener and shows nothing; a full open → edit → export → `created` run with `FakeCaptionPreparer`, `FakeMediaExporter` and `FakeMotionEngine`, and one with the real `Motion()` and `MediaExporter()` on a synthetic movie behind the export epic's `EncoderProbe`.
+- **Mac batch** (§9 item 4).
+
+## 8. Uses of the other epics at wiring time
+
+The wiring PR is the first place the four epics run together; it merges only after the captions wiring PR, motion's last PR and export's last PR are on `main` with `main` green (contracts §9, N15).
+
+## 9. Done when
+
+1. The contracts PR has merged; §3's names checked. Branches `feat/wave2-timeline-<slice>`; ledger `docs/ledgers/wave-2-timeline.md`; merging and order: contracts §9 (the wiring PR is second, rebased on a green `main`).
+2. Every PR ready with green `linux` and `macos` and a `claude-review`; pushes batched.
+3. Final review Critical and Important findings fixed, each with a test that failed first.
+4. **Mac batch** (`needs-mac-check` on the wiring PR), on the wiring PR rebased on `main`, driven by the fixture app and the debug channel: first export's `EncoderProbe`-gated tests in full and its two speed bars (export X6), then:
+   1. A 30 s area recording of the fixture app on the Retina display, mic on, reading a short script while clicking `Play Click` and the fixture's buttons; `timeline.open last`: zooms planned around the click groups (`automaticZooms` ≥ 1); captions arrive with origin `onDevice`.
+   2. `timeline.export` in `mp4-off`, `mp4-burn`, `mp4-srt`: each delivered with ` (edited)` names and ` (2)` for the repeats, durations equal to the trim ± one frame, the `.srt` beside the third with the same stem; in the burned one, Vision reads a caption's words in a frame where that cue is active and none in a frame before the first cue; zoom visible (the frame at a segment's middle shows the clicked button larger than at 0 s).
+   3. `gif-480-15` and `gif-original-10`: sizes, frame counts, delays, infinite loop; opens in Safari.
+   4. The same gestures recorded on the 1× external display: automatic scales 1.5×.
+   5. An HEVC recording exports HEVC.
+   6. Quick Access Delete on the source while its window is open: the window closes and `Edits/<id>.edit.json` is gone.
+   7. Close and reopen: the document (a moved zoom, an edited caption, a trim) is restored.
+5. **Manual pass**, `docs/checklists/wave-2-timeline.md` (`design/11` §5 format): Before you start (Apple Intelligence on; record three real 1–3 minute demos of your own work, speaking) · How to check (`ls ~/Library/Application\ Support/dev.msenechal.bugeye/Edits`, the `timeline`, `captions` and `export` log categories) · A. Opening: Edit, double-click, Open Last Capture, a second Edit · B. Preview and transport: play, pause, keys, playing stops at the trim · C. Trim: handles, I/O, Reset Trim · **D. Zoom with no edits: export each of the three demos as-is and say whether the zoom looks good (B1); note any moment that zooms too much, too often or in the wrong place** · E. Zoom editing: drag, resize, delete, Add Zoom, scale, follow, the yellow frame, Re-plan Zoom · F. Captions: arrival, notices, edit text, retime, add, delete, empty removed, Redo Captions; with Claude (Captions pane) on one demo · G. Export: every format and caption mode, Cancel, close and quit during an export, Quick Access thumbnails and names · H. Undo and redo across everything · I. A file saved by Quick Access while open; a file deleted while open · J. The 1× display.
+6. You say "all good"; the wiring PR merges second, after the captions wiring PR, motion's last PR and export's last PR (contracts §9), its description ending with a `CLAUDE.md changes` block. Zoom or caption tuning found in D and F goes to motion as `feat/wave2-motion-tuning` (motion §8).
