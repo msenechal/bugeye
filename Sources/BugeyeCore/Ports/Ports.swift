@@ -108,26 +108,6 @@ public protocol SpotlightDonor: Sendable {
     func remove(_ ids: [CaptureID]) async throws
 }
 
-// MARK: Speech
-
-public struct TranscriptSegment: Hashable, Codable, Sendable {
-    public var text: String
-    /// Seconds from the start of the audio.
-    public var start: Double
-    public var end: Double
-
-    public init(text: String, start: Double, end: Double) {
-        self.text = text
-        self.start = start
-        self.end = end
-    }
-}
-
-/// On-device transcription (Speech on macOS).
-public protocol SpeechTranscriber: Sendable {
-    func transcribe(audioFile: URL) async throws -> [TranscriptSegment]
-}
-
 // MARK: Secrets
 
 /// The name a secret is stored under.

@@ -57,12 +57,6 @@ public final class FakeSpotlightDonor: SpotlightDonor {
     public func remove(_ ids: [CaptureID]) async throws { state.withLock { $0.removed += ids } }
 }
 
-public struct FakeSpeechTranscriber: SpeechTranscriber {
-    public var segments: [TranscriptSegment]
-    public init(segments: [TranscriptSegment] = []) { self.segments = segments }
-    public func transcribe(audioFile: URL) async throws -> [TranscriptSegment] { segments }
-}
-
 /// Answers with scripted results, in order, and records every request. Running out of answers is a
 /// test bug, reported as a transport error.
 public final class FakeLLM: LLMClient {

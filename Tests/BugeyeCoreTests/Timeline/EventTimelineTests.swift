@@ -236,3 +236,20 @@ import Testing
         #expect(try TimelineReader.read(data).lines == [TimelineLine(t: 1, event: .elementStatus(click: 1, .withheld))])
     }
 }
+
+/// A8: a timeline built in memory equals the same timeline written and read back.
+@Suite struct TimelineFileInitTests {
+    @Test func aFileBuiltInMemoryEqualsTheSameFileWrittenAndRead() throws {
+        let header = TimelineReaderTests.header
+        let lines = [
+            TimelineLine(t: 0, event: .move(Point2D(x: 10, y: 20))),
+            TimelineLine(t: 120, event: .down(id: 1, button: .left, at: Point2D(x: 10, y: 20), clicks: 1)),
+            TimelineLine(t: 180, event: .up(id: 1, button: .left, at: Point2D(x: 10, y: 20))),
+            TimelineLine(t: 900, event: .end(events: 3)),
+        ]
+        let built = TimelineFile(header: header, lines: lines)
+        let text = ([TimelineLineEncoder.header(header)] + lines.map(TimelineLineEncoder.line)).joined(separator: "\n")
+        #expect(try TimelineReader.read(Data((text + "\n").utf8)) == built)
+        #expect(built.header == header && built.lines == lines)
+    }
+}

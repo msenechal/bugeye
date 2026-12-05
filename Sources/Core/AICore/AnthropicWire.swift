@@ -92,13 +92,27 @@ public enum AnthropicWire {
             max_tokens = request.maxTokens
             system = request.system
             messages = request.messages.map(WireMessage.init)
-            output_config = request.effort.map { OutputConfig(effort: $0.rawValue) }
+            output_config = OutputConfig(request)
             fallbacks = fallback ? "default" : nil
         }
     }
 
+    /// `{effort?, format?}`; nil (left out of the body) when the request has neither (A2).
     struct OutputConfig: Encodable {
-        let effort: String
+        let effort: String?
+        let format: Format?
+
+        init?(_ request: LLMRequest) {
+            guard request.effort != nil || request.outputSchema != nil else { return nil }
+            effort = request.effort?.rawValue
+            format = request.outputSchema.map { Format(type: "json_schema", schema: $0) }
+        }
+    }
+
+    /// Structured outputs: `{"type": "json_schema", "schema": <schema>}`.
+    struct Format: Encodable {
+        let type: String
+        let schema: JSONValue
     }
 
     struct WireMessage: Encodable {

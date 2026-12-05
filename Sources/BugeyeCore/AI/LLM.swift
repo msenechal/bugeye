@@ -31,6 +31,69 @@ public struct LLMMessage: Hashable, Sendable {
     }
 }
 
+/// A JSON value, for structured-output schemas (A2). Encodes object keys in sorted order; with `.sortedKeys` (as
+/// `AnthropicWire` encodes) the body is byte-for-byte stable, which `JSONEncoder` alone doesn't promise.
+public indirect enum JSONValue: Hashable, Codable, Sendable {
+    case string(String), number(Double), integer(Int), bool(Bool), null
+    case array([JSONValue])
+    case object([String: JSONValue])
+
+    private struct Key: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        switch self {
+        case .object(let members):
+            var container = encoder.container(keyedBy: Key.self)
+            for key in members.keys.sorted() {
+                try container.encode(members[key], forKey: Key(stringValue: key))
+            }
+        case .array(let items):
+            var container = encoder.unkeyedContainer()
+            for item in items { try container.encode(item) }
+        case .string(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .number(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .integer(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .bool(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .null:
+            var container = encoder.singleValueContainer()
+            try container.encodeNil()
+        }
+    }
+
+    /// Tries null, bool, integer, number, string, array, object, in that order.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Int.self) {
+            self = .integer(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .number(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? container.decode([JSONValue].self) {
+            self = .array(value)
+        } else {
+            self = .object(try container.decode([String: JSONValue].self))
+        }
+    }
+}
+
 public struct LLMRequest: Hashable, Sendable {
     /// The model ID. A setting (`AppSettings.aiModel`), so the user can pick a cheaper model.
     public var model: String
@@ -41,10 +104,13 @@ public struct LLMRequest: Hashable, Sendable {
     /// Seconds to wait for each attempt's answer; nil uses the transport's default (long, for real
     /// generation). Quick checks such as the key test set a short one, so a stalled connection fails fast.
     public var timeout: TimeInterval?
+    /// A JSON schema the answer must follow (structured outputs, sent as `output_config.format`, A2). Machine-read
+    /// answers use it instead of parsing prose; every object in it needs `"additionalProperties": false`.
+    public var outputSchema: JSONValue?
 
     public init(
         model: String, system: String? = nil, messages: [LLMMessage], maxTokens: Int, effort: LLMEffort? = nil,
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil, outputSchema: JSONValue? = nil
     ) {
         self.model = model
         self.system = system
@@ -52,6 +118,7 @@ public struct LLMRequest: Hashable, Sendable {
         self.maxTokens = maxTokens
         self.effort = effort
         self.timeout = timeout
+        self.outputSchema = outputSchema
     }
 }
 
