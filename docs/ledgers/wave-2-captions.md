@@ -20,6 +20,9 @@ Trust this file and `git log` over memory.
 | 10 | done | 508274e | seen failing on the missing names |
 | review PR 2 | done | 7ca6ec3, f8a9546 | fresh final review of #41: 0 Critical, 2 Important (tests), 6 Minor |
 | 11–13 | done | (adapters branch) | not compiled here; `macos` run 47529559939 green on the first try |
+| review PR 3 | done | 7a53d15, 8e5bca9 | fresh final review of #48: 0 Critical, 7 Important, 7 Minor; fixes green on 8e5bca9 |
+| PR 1, amendment | merged | #38, #46 | |
+| 14–16 | done | (wiring branch) | pane, debug commands, `CaptionsWiring`, checklist; not compiled here, the `macos` job is the check |
 
 ## Rulings
 
@@ -56,19 +59,26 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (final review of #48, I6/I7 Important): the synthesizer test helper keeps the synthesizer alive, locks its sink, gives up after 30 s, requires word markers, and picks the `byteSampleOffset` unit (samples or bytes) that keeps every marker inside the file. Unverified which unit macOS 26 uses; the Mac batch's S22 check settles it.
 - Ruling (final review of #48, M5): no change; `MediaRange.duration` already clamps at 0, so a reversed run can't give negative word lengths.
 
+- Ruling (copied from the contracts ledger, K39): amendment #46 rewords `AppServicesTests` so it holds before and after the captions wiring; the wiring's own tests pin the real pipeline (`CaptionsWiringTests`). (cost if wrong: low.)
+- Ruling (task 15): debug handlers are synchronous, so `captions.state` answers the last read and starts a new one (also read once at launch); `captions.prepare` uses a fresh `CaptureID` and the movie's own duration. (cost if wrong: none; debug builds only.)
+- Ruling (task 14): the pane shows each option's note under it (radio group), and the consent alert's dismissal by any means other than `Use Claude` is `Cancel`. (cost if wrong: low.)
+
+- Ruling (final review of #51, I1 Important, and claude-review): `captions.prepare` split on spaces, so every recording path (names hold spaces) and the timeline under "Application Support" broke. The timeline now starts at the first " /"; a missing movie answers `error: movie path`, an unreadable timeline `error: timeline`. Tests `preparePathsMayHoldSpaces`, `prepareRefusesAMissingMovieOrTimeline` (macOS).
+- Ruling (final review of #51, I2/I3 Important): the checklist installs a debug build, defines the `dbg` helper and gives exact commands for D–F; B.3 quotes the full S19 "off" line and says to turn Apple Intelligence off for that step. A.1 and B.1 quote the Claude note and the alert body verbatim (M7).
+- Ruling (final review of #51, minors): `captions.state` reads have a generation check and the JSON is tested whole; the pane render test is named a smoke test and asserts the model's text; `SpeechWords` documents that leading rangeless text with no following word is dropped. Not changed: `AppServicesTests` (contract, M5) and the alert's SwiftUI buttons themselves (not reachable from a unit test; the binding and model actions are).
 - Ruling (main f331800 red on macOS): `theTimeoutHoldsAgainstAStuckCall` asserted a 2 s wall-clock bound and took 2.4 s on a loaded hosted runner. The race's timer is now injectable (`race(_:timer:)`; production passes a 30 s sleep), and the test fires it itself while the call is held by a latch that ignores cancellation. It then checks the race answered `.failed`, cancelled the call and left it running. A race that waited for the call never returns and the test's one-minute time limit fails it. Two more cases are covered: a quick call wins, and cancelling the caller answers `.cancelled`. No other captions test asserts wall-clock time (checked by search). (cost if wrong: none.)
-- Ruling (Mac batch and manual pass on #51): the user reports both "all good". The vocabulary line (S24), the S22 timing result and the background `busy` count (S17) were not reported, so they are ledgered as passed, values not reported. (cost if wrong: low; the values can be re-read from a later run.)
+- Ruling (Mac batch and manual pass on #51): reported good by the user, values not reported. The vocabulary line (S24), the S22 timing result and the background `busy` count (S17) weren't sent, so they stay unrecorded, and the S22 marker unit (samples or bytes, ruling above) is still unverified until a run prints it (claude-review of #52). (cost if wrong: low; a later run can print the values.)
 
 ## Answers settled on the SDK (S13, S24)
 
 From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:
 - Every Speech and FoundationModels name the spec assumed compiled unchanged (see the S13/S24 ruling above). Contextual strings: `AnalysisContext.contextualStrings[.general]` + `SpeechAnalyzer.setContext(_:)` exist, so the vocabulary reaches the recogniser.
 - On the hosted runner: `SpeechTranscriber.isAvailable == false`, so `availability()` is `unsupported` and `bestAvailableAudioFormat` is nil; `SystemLanguageModel` is `unavailable(deviceNotEligible)`, mapped to `notSupported`. `SpeechProbe` and `OnDeviceModelProbe` tests report `Not run: …` there, and the Vision-gated screen test reports its OCR reason. They run in the Mac batch.
-- Still open for the Mac batch: whether the vocabulary changes spelling (`recordsWhetherVocabularyChangesSpelling` prints it), word timing against the synthesizer's markers (S22), and background rate limiting (S17).
+- Still unrecorded (the Mac batch was reported good without values): whether the vocabulary changes spelling (`recordsWhetherVocabularyChangesSpelling` prints it), the S22 timing values and marker unit, and background rate limiting (S17).
 
 ## Waiting on user
 
-Nothing yet.
+Nothing: the Mac batch and the manual pass on #51 were reported good (values not reported).
 
 ## Backlog
 
