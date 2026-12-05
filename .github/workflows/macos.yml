@@ -39,7 +39,7 @@ jobs:
       - name: BugeyeAppTests, eight times (probe for the SIGSEGV on main f655dcd)
         run: |
           failures=0
-          for i in 1 2 3 4 5 6 7 8; do
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
             echo "::group::round $i"
             if ! swift test --skip-build --filter '^BugeyeAppTests\.' > "round-$i.log" 2>&1; then
               failures=$((failures + 1))
@@ -50,6 +50,8 @@ jobs:
           echo "failed rounds: $failures"
           mkdir -p probe && cp round-*.log probe/ && cp ~/Library/Logs/DiagnosticReports/*.ips probe/ 2>/dev/null || true
           ls -la probe
+          python3 scripts/probe-ips.py "probe/swiftpm-testing-helper*.ips" || true
+          for f in round-*.log; do grep -q "signal code" "$f" && { echo "== tail of $f"; tail -60 "$f" | cut -c1-200; }; done || true
       - name: Upload logs and crash reports
         if: always()
         uses: actions/upload-artifact@v4
