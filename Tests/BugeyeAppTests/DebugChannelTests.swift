@@ -12,12 +12,13 @@
         /// A short path: Unix socket paths are limited to 104 bytes on macOS.
         let path = "/tmp/bugeye-\(UUID().uuidString.prefix(8)).sock"
 
-        /// Connects, sends each command, and returns the reply lines.
-        func ask(_ commands: [String]) throws -> [String] {
+        /// Connects, sends each command, and returns the reply lines. Waits up to `budget` seconds for each read:
+        /// a command that hops to the main actor can be answered ~10 s late under full-suite load (design/11 §3).
+        func ask(_ commands: [String], budget: Int = 30) throws -> [String] {
             let fd = socket(AF_UNIX, SOCK_STREAM, 0)
             #expect(fd >= 0)
             defer { close(fd) }
-            var timeout = timeval(tv_sec: 5, tv_usec: 0)
+            var timeout = timeval(tv_sec: budget, tv_usec: 0)
             setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
             var address = sockaddr_un()
             address.sun_family = sa_family_t(AF_UNIX)
@@ -64,11 +65,33 @@
             }
         }
 
-        @Test func answersPingAndModules() async throws {
-            let channel = DebugChannel(path: path, handler: await shell().handler)
+        /// Stands in for a main queue serviced late under full-suite load (design/11 §3): the reply comes 6 s after
+        /// the command, without holding the main thread. PR #30's first macos run lost exactly this race.
+        @Test func aReplyThatComesLateStillArrives() throws {
+            let channel = DebugChannel(path: path) { line in
+                Thread.sleep(forTimeInterval: 6)
+                return line == "ping" ? "pong" : "?"
+            }
             try channel.start()
             defer { channel.stop() }
-            #expect(try ask(["ping", "modules"]) == ["pong", "general"])
+            #expect(try ask(["ping"]) == ["pong"])
+        }
+
+        /// A responder for transport tests: answers on the channel's own thread, never needing the main actor, so a
+        /// busy main thread can't delay these tests (design/11 §3: make the path deterministic).
+        static let offMain: @Sendable (String) -> String = { line in
+            switch line {
+            case "ping": "pong"
+            case "thread": Thread.isMainThread ? "main" : "channel"
+            default: "error: unknown command \(line)"
+            }
+        }
+
+        @Test func theTransportAnswersEveryLineInOrder() throws {
+            let channel = DebugChannel(path: path, respond: Self.offMain)
+            try channel.start()
+            defer { channel.stop() }
+            #expect(try ask(["ping", "thread", "nope"]) == ["pong", "channel", "error: unknown command nope"])
         }
 
         @Test func answersTheWaveOneCommandsOnTheMainActor() async throws {
@@ -90,18 +113,18 @@
             defer { channel.stop() }
             #expect(
                 try ask([
-                    "hotkey capture.area", "menu capture.window", "set capture.saveToFolder false",
+                    "ping", "modules", "hotkey capture.area", "menu capture.window", "set capture.saveToFolder false",
                     "get capture.saveToFolder", "events", "recording.state", "hotkey nope",
                 ]) == [
-                    "ok", "ok", "ok", "false",
+                    "pong", "general", "ok", "ok", "ok", "false",
                     #"[{"change":"created","file":"a.png","id":"e621e1f8-c36c-495a-93fc-0c247a3e6e5f","origin":"capture"}]"#,
                     "idle", "error: no hotkey nope",
                 ])
             #expect(shell.settings.value(forKey: "capture.saveToFolder") == .bool(false))
         }
 
-        @Test func aClientThatHangsUpBeforeTheReplyDoesNotKillTheApp() async throws {
-            let channel = DebugChannel(path: path, handler: await shell(moduleIDs: []).handler)
+        @Test func aClientThatHangsUpBeforeTheReplyDoesNotKillTheApp() throws {
+            let channel = DebugChannel(path: path, respond: Self.offMain)
             try channel.start()
             defer { channel.stop() }
             // Send a command and close at once: the reply is written to a closed socket (SIGPIPE by default).
@@ -122,8 +145,8 @@
             #expect(try ask(["ping"]) == ["pong"])
         }
 
-        @Test func theSocketIsPrivateAndRemovedOnStop() async throws {
-            let channel = DebugChannel(path: path, handler: await shell(moduleIDs: []).handler)
+        @Test func theSocketIsPrivateAndRemovedOnStop() throws {
+            let channel = DebugChannel(path: path, respond: Self.offMain)
             try channel.start()
             let attributes = try FileManager.default.attributesOfItem(atPath: path)
             #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
