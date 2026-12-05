@@ -108,10 +108,7 @@ public final class TimelineDelivery {
         }
         if let sidecar = output.sidecar {
             let target = destination.url.deletingPathExtension().appendingPathExtension("srt")
-            let moved = await Task.detached { () -> Bool in
-                try? FileManager.default.removeItem(at: target)
-                return (try? FileManager.default.moveItem(at: sidecar, to: target)) != nil
-            }.value
+            let moved = await Task.detached { Self.placeSidecar(sidecar, at: target) }.value
             if !moved { ports.log("subtitles not kept") }
         }
         if settings.copyToClipboard {
@@ -142,5 +139,22 @@ public final class TimelineDelivery {
         ports.bus.publish(
             CaptureEvent(change: .created, item: item, preview: output.preview, origin: TimelineModule.origin))
         return item
+    }
+
+    /// Puts the `.srt` at `target`, replacing a stale file of that name (L6) in one step, so a failed move leaves the
+    /// old file (claude-review on #47): `rename(2)` on the same volume; across volumes a copy to a temp name beside
+    /// the target, then `rename(2)`.
+    nonisolated static func placeSidecar(_ sidecar: URL, at target: URL) -> Bool {
+        if rename(sidecar.path, target.path) == 0 { return true }
+        guard errno == EXDEV else { return false }
+        let temp = target.deletingLastPathComponent().appendingPathComponent("." + target.lastPathComponent + ".tmp")
+        try? FileManager.default.removeItem(at: temp)
+        guard (try? FileManager.default.copyItem(at: sidecar, to: temp)) != nil else { return false }
+        guard rename(temp.path, target.path) == 0 else {
+            try? FileManager.default.removeItem(at: temp)
+            return false
+        }
+        try? FileManager.default.removeItem(at: sidecar)
+        return true
     }
 }

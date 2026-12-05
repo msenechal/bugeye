@@ -226,4 +226,16 @@ import Testing
         let names = try FileManager.default.contentsOfDirectory(atPath: save.path)
         #expect(names == ["Recording 1.mp4"])
     }
+
+    /// claude-review on #47: a sidecar that can't be moved leaves the old `.srt` in place.
+    @Test func aFailedSidecarMoveKeepsTheOldFile() async throws {
+        let stale = save.appendingPathComponent("Recording 1 (edited).srt")
+        try Data("old".utf8).write(to: stale)
+        var out = try output("Recording 1 (edited).mp4", sidecar: true)
+        try FileManager.default.removeItem(at: try #require(out.sidecar))
+        out.sidecar = out.file.deletingPathExtension().appendingPathExtension("srt")
+        _ = try await delivery().deliver(out, format: .mp4(captions: .sidecar), source: source, sourcePixelWidth: 2880)
+        #expect(try Data(contentsOf: stale) == Data("old".utf8))
+        #expect(log.lines.contains("subtitles not kept"))
+    }
 }
