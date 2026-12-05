@@ -11,7 +11,8 @@ struct CaptionsPane: View {
     var body: some View {
         Form {
             Picker(CaptionStrings.pickerLabel, selection: engineBinding) {
-                option(CaptionStrings.onDeviceOption, note: CaptionStrings.onDeviceNote).tag(CaptionCleanupEngine.onDevice)
+                option(CaptionStrings.onDeviceOption, note: CaptionStrings.onDeviceNote).tag(
+                    CaptionCleanupEngine.onDevice)
                 option(CaptionStrings.claudeOption, note: CaptionStrings.claudeNote).tag(CaptionCleanupEngine.claude)
             }
             .pickerStyle(.radioGroup)

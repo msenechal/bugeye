@@ -14,7 +14,8 @@ import Testing
         speech: FakeSpeechTranscriber = FakeSpeechTranscriber(result: .success(SpeechTranscript(words: []))),
         onDevice: FakeCaptionCleaner = FakeCaptionCleaner()
     ) -> CaptionsWiring.Adapters {
-        CaptionsWiring.Adapters(speech: speech, onDevice: onDevice, screen: FakeScreenText(), motion: FakeMotionEngine())
+        CaptionsWiring.Adapters(
+            speech: speech, onDevice: onDevice, screen: FakeScreenText(), motion: FakeMotionEngine())
     }
 
     @Test func theModuleIsCaptions() {
@@ -36,7 +37,8 @@ import Testing
         #if DEBUG
             #expect(context.debugCommands.handler(for: "captions.result")?("") == "none")
             #expect(
-                context.debugCommands.handler(for: "captions.state")?("")?.hasPrefix("{\"cleanup\":\"onDevice\"") == true)
+                context.debugCommands.handler(for: "captions.state")?("")?.hasPrefix("{\"cleanup\":\"onDevice\"")
+                    == true)
             #expect(context.debugCommands.duplicates.isEmpty)
         #endif
     }
@@ -59,9 +61,11 @@ import Testing
         let context = AppContext.testing(
             home: home.url.path, settings: settings, llm: llm, modules: [GeneralModule(), CaptionsModule()])
         let words = SpeechTranscript(words: [SpokenWord(text: "hello", range: MediaRange(start: 0, end: 0.5))])
-        let pipeline = CaptionsWiring.install(context, adapters: adapters(speech: FakeSpeechTranscriber(result: .success(words))))
+        let pipeline = CaptionsWiring.install(
+            context, adapters: adapters(speech: FakeSpeechTranscriber(result: .success(words))))
         _ = await pipeline.prepare(
-            CaptionRequest(movie: URL(fileURLWithPath: "/tmp/none.mov"), capture: CaptureID(), duration: 1, timeline: nil)
+            CaptionRequest(
+                movie: URL(fileURLWithPath: "/tmp/none.mov"), capture: CaptureID(), duration: 1, timeline: nil)
         ) { _ in }
         #expect(llm.requests.first?.model == "claude-sonnet-5-5")
     }

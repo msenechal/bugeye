@@ -25,26 +25,30 @@ enum CaptionsWiring {
             context,
             adapters: Adapters(
                 speech: AppleSpeechTranscriber(),
-                onDevice: OnDeviceCaptionCleaner(instructions: CleanupPrompt.system, message: CleanupPrompt.message(for:)),
+                onDevice: OnDeviceCaptionCleaner(
+                    instructions: CleanupPrompt.system, message: CleanupPrompt.message(for:)),
                 screen: MovieScreenText(), motion: Motion()))
     }
 
     /// Tests pass fakes.
     static func install(_ context: AppContext, adapters: Adapters) -> any CaptionPreparing {
         let general = context.general
-        let claude = ClaudeCaptionCleaner(client: context.llm, model: { await MainActor.run { general.settings.aiModel } })
+        let claude = ClaudeCaptionCleaner(
+            client: context.llm, model: { await MainActor.run { general.settings.aiModel } })
         let pipeline = CaptionPipeline(
             speech: adapters.speech, onDevice: adapters.onDevice, claude: claude, screen: adapters.screen,
             motion: adapters.motion, settings: context.settingsStore, log: { CaptionsWiring.log($0) })
         let store = context.settingsStore
         context.settingsPanes.register(CaptionsModule().id) {
             AnyView(
-                CaptionsPane(model: CaptionsPaneModel(store: store, speech: adapters.speech, onDevice: adapters.onDevice)))
+                CaptionsPane(
+                    model: CaptionsPaneModel(store: store, speech: adapters.speech, onDevice: adapters.onDevice)))
         }
         #if DEBUG
             DebugCaptions.register(
                 context,
-                debug: DebugCaptions(pipeline: pipeline, store: store, speech: adapters.speech, onDevice: adapters.onDevice))
+                debug: DebugCaptions(
+                    pipeline: pipeline, store: store, speech: adapters.speech, onDevice: adapters.onDevice))
         #endif
         return pipeline
     }
