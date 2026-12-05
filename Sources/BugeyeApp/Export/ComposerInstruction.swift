@@ -19,10 +19,13 @@ final class ComposerInstruction: NSObject, AVVideoCompositionInstructionProtocol
     let observer: (@Sendable (FrameCompositor.Event) -> Void)?
     /// The preview's composition: its frame times are logged (§5.5), an export's aren't.
     let isPreview: Bool
+    /// Where the source's video track ends, seconds: past it, a request without a source frame redraws the last one.
+    let videoEnd: Double
 
     init(
         timeRange: CMTimeRange, sourceTrackID: CMPersistentTrackID, composer: any FrameComposing,
-        observer: (@Sendable (FrameCompositor.Event) -> Void)? = nil, isPreview: Bool = false
+        observer: (@Sendable (FrameCompositor.Event) -> Void)? = nil, isPreview: Bool = false,
+        videoEnd: Double = .infinity
     ) {
         self.timeRange = timeRange
         self.sourceTrackID = sourceTrackID
@@ -30,6 +33,7 @@ final class ComposerInstruction: NSObject, AVVideoCompositionInstructionProtocol
         self.composer = composer
         self.observer = observer
         self.isPreview = isPreview
+        self.videoEnd = videoEnd
         super.init()
     }
 }

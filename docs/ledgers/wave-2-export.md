@@ -51,6 +51,8 @@ Plan rulings P1–P11 are in the plan. Every later deviation is recorded here as
 - Ruling (PR #49 final review M4): GIF results are paired with times by order (`images(for:)` yields in request order); not checked against `requestedTime`. (cost if wrong: low; a misordered frame in a GIF.)
 - Ruling (PR #49 final review M5): sizes come from `naturalSize` and ignore `preferredTransform`, as Wave 1 recordings are never rotated (P11). (cost if wrong: low; a rotated imported movie would export stretched.)
 - Ruling (PR #49 final review M6): the grey round trip runs through the preview's composition (`aMidGreyFrameRoundTripsWithinTwoLevels`, the same compositor and composition the MP4 export uses); no MP4 copy of it. (cost if wrong: low.)
+- Ruling (claude-review on #42, Minor): the last-frame fallback applies only at or past the video track's end (`ComposerInstruction.videoEnd`, `FrameCompositor.mayReuseLastFrame`); a frame missing mid-video fails the request. Shipped in #49, which carries the same files, since a Minor doesn't warrant re-running #42's CI. (cost if wrong: none.)
+- Ruling (claude-review on #42, Minor): a superseded `PreviewComposition.update` returns silently, documented. (cost if wrong: none.)
 
 ## Speed bars (X6)
 

@@ -15,6 +15,7 @@ enum CompositionBuilder {
         let track: AVAssetTrack
         let duration: CMTime
         let frameRate: Float
+        let videoEnd: Double
         do {
             guard let first = try await asset.loadTracks(withMediaType: .video).first else {
                 throw ExportError.sourceUnreadable
@@ -22,6 +23,7 @@ enum CompositionBuilder {
             track = first
             duration = try await asset.load(.duration)
             frameRate = try await first.load(.nominalFrameRate)
+            videoEnd = try await first.load(.timeRange).end.seconds
         } catch {
             throw .sourceUnreadable
         }
@@ -35,7 +37,8 @@ enum CompositionBuilder {
         composition.instructions = [
             ComposerInstruction(
                 timeRange: CMTimeRange(start: .zero, duration: duration), sourceTrackID: track.trackID,
-                composer: composer, observer: observer, isPreview: isPreview)
+                composer: composer, observer: observer, isPreview: isPreview,
+                videoEnd: videoEnd.isFinite ? videoEnd : .infinity)
         ]
         composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
         composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
