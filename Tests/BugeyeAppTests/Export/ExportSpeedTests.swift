@@ -70,8 +70,11 @@ import Testing
             let seconds = Self.milliseconds(ContinuousClock.now - start) / 1000
             let bar = Self.asserting ? "bar 60 s" : "smoke run, bar asserted in the Mac batch"
             print("X6 export: \(String(format: "%.1f", seconds)) s for \(label) (\(bar))")
-            #expect(output.pixelSize == Size2D(width: 2560, height: 1440))
-            #expect(abs(output.duration - duration) < 0.001)
+            // The file itself, not the exporter's echo of the job (claude-review on #55).
+            let format = try await ExportFixtures.videoFormat(output.file)
+            #expect(format.size == CGSize(width: 2560, height: 1440))
+            let written = try await AVURLAsset(url: output.file).load(.duration).seconds
+            #expect(abs(written - duration) <= 1.0 / 30 + 0.001, "written \(written) s")
             if Self.asserting { #expect(seconds <= 60, "\(seconds) s") }
         } catch ExportError.timedOut where !Self.asserting {
             print("X6 export: timed out after the deadline (\(label))")
