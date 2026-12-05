@@ -13,9 +13,15 @@ public enum ZoomFrameGeometry {
         return Rect2D(x: x, y: y, width: width, height: height)
     }
 
-    /// The focus that puts the view's centre at `center` (points), clamped into the area.
-    public static func focus(center: Point2D, area: Size2D) -> Point2D {
-        Point2D(x: min(max(center.x, 0), area.width), y: min(max(center.y, 0), area.height))
+    /// The focus that puts the view's centre at `center` (points), clamped to the centres a view of this scale can
+    /// have, so dragging past an edge and back has no dead zone (final review of #47, M1).
+    public static func focus(center: Point2D, area: Size2D, scale: Double = 1) -> Point2D {
+        let scale = scale > 0 && scale.isFinite ? scale : 1
+        let halfWidth = area.width / scale / 2
+        let halfHeight = area.height / scale / 2
+        return Point2D(
+            x: min(max(center.x, halfWidth), max(halfWidth, area.width - halfWidth)),
+            y: min(max(center.y, halfHeight), max(halfHeight, area.height - halfHeight)))
     }
 
     /// `content` aspect-fit and centred in `bounds`.

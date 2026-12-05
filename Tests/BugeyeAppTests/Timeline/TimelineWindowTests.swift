@@ -324,4 +324,105 @@ final class TimelineAppFixture {
         let stored = await fixture.sessions.ports.store.loadEdit(item.id)
         #expect(stored?.captions.map(\.text) == ["Typed"])
     }
+
+    /// Final review of #47, I1: a closed window's views and session are released.
+    @Test func aClosedWindowIsReleased() async throws {
+        let fixture = try TimelineAppFixture()
+        let item = try fixture.recording()
+        weak var weakSession: TimelineSession?
+        weak var weakContent: NSView?
+        do {
+            let controller = try await fixture.open(item)
+            weakSession = controller.session
+            weakContent = controller.content
+            controller.window.close()
+        }
+        await fixture.sessions.finish()
+        _ = await TimelineAppFixture.eventually { weakContent == nil && weakSession == nil }
+        #expect(weakContent == nil)
+        #expect(weakSession == nil)
+    }
+
+    /// Final review of #47, I4: Undo, Redo and Delete reach the session from the first responder.
+    @Test func menuActionsGoThroughTheResponderChain() async throws {
+        let fixture = try TimelineAppFixture()
+        let controller = try await fixture.open(try fixture.recording())
+        let session = controller.session
+        session.addZoom(at: 10)
+        #expect(controller.content.tryToPerform(NSSelectorFromString("undo:"), with: nil))
+        #expect(session.document.zoom.isEmpty)
+        #expect(controller.content.tryToPerform(NSSelectorFromString("redo:"), with: nil))
+        #expect(session.document.zoom.count == 1)
+        session.select(.zoom(session.document.zoom[0].id))
+        #expect(controller.content.tryToPerform(NSSelectorFromString("delete:"), with: nil))
+        #expect(session.document.zoom.isEmpty)
+        #expect(controller.content.tryToPerform(NSSelectorFromString("zoomIn:"), with: nil))
+        #expect(controller.lanes.layout.zoom == 1.5)
+        controller.window.close()
+    }
+
+    /// Final review of #47, I2: the export takes the caption field's typed text.
+    @Test func exportTakesTheTypedCaptionText() async throws {
+        let fixture = try TimelineAppFixture()
+        let controller = try await fixture.open(try fixture.recording())
+        let session = controller.session
+        session.addCaption(at: 10)
+        let id = try #require(session.selectedCaption?.id)
+        controller.chrome.draft = (id, "Typed", "")
+        controller.showExportSheet()
+        #expect(session.document.captions.first { $0.id == id }?.text == "Typed")
+        #expect(controller.sheetState?.model.captionsDisabled == false)
+        controller.window.close()
+    }
+
+    /// Final review of #47, I7: the sheet shows progress, closes when delivered, and closes with the alert on failure.
+    @Test func theSheetShowsProgressAndClosesWhenDone() async throws {
+        let gate = FakeGate()
+        let fixture = try TimelineAppFixture(exporter: FakeMediaExporter(gate: gate))
+        let controller = try await fixture.open(try fixture.recording())
+        let event = TimelineAppFixture.key("e", code: 14, flags: .command)
+        #expect(controller.content.performKeyEquivalent(with: event))
+        let state = try #require(controller.sheetState)
+        state.onExport?(state.choices)
+        #expect(controller.sheetState?.progress != nil)
+        gate.open()
+        #expect(await TimelineAppFixture.eventually { controller.sheetState == nil })
+        #expect(fixture.sessions.lastExport?.hasSuffix(".mp4") == true)
+        controller.window.close()
+    }
+
+    @Test func aFailedExportClosesTheSheetAndShowsTheAlert() async throws {
+        let fixture = try TimelineAppFixture(exporter: FakeMediaExporter(failure: .encoderFailed))
+        let controller = try await fixture.open(try fixture.recording())
+        controller.showExportSheet()
+        let state = try #require(controller.sheetState)
+        state.onExport?(state.choices)
+        #expect(await TimelineAppFixture.eventually { controller.sheetState == nil && !controller.session.isExporting })
+        #expect(fixture.sessions.lastExport == "error: The video couldn't be encoded.")
+        controller.close()
+    }
+
+    /// Final review of #47, I7: the panel's Cancel runs the cancel action and hides it.
+    @Test func theGifPanelsCancelCancels() {
+        var cancelled = 0
+        let panel = GifExportPanelController(title: "Export GIF — R.mp4", summary: "") { cancelled += 1 }
+        panel.cancelled()
+        #expect(cancelled == 1)
+        #expect(!panel.panel.isVisible)
+    }
+
+    /// Final review of #47, I3: the yellow frame is a layer above the video.
+    @Test func theYellowFrameIsAboveTheVideo() async throws {
+        let fixture = try TimelineAppFixture()
+        let controller = try await fixture.open(try fixture.recording())
+        controller.window.setContentSize(NSSize(width: 1080, height: 720))
+        controller.content.layoutSubtreeIfNeeded()
+        controller.session.addZoom(at: 10)
+        let sublayers = try #require(controller.preview.layer?.sublayers)
+        #expect(sublayers.last === controller.preview.frameLayer)
+        #expect(!controller.preview.frameLayer.isHidden)
+        controller.session.select(nil)
+        #expect(controller.preview.frameLayer.isHidden)
+        controller.window.close()
+    }
 }

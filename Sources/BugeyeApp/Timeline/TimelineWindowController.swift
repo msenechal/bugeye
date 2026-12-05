@@ -24,6 +24,19 @@ final class TimelineContentView: NSView {
         }
         return super.performKeyEquivalent(with: event)
     }
+
+    // The main menu's actions, answered by the first responder so NSWindow's own undo manager never takes them
+    // (final review of #47, I4).
+    @objc func undo(_ sender: Any?) { controller?.undo(sender) }
+    @objc func redo(_ sender: Any?) { controller?.redo(sender) }
+    @objc func delete(_ sender: Any?) { controller?.delete(sender) }
+    @objc func zoomIn(_ sender: Any?) { controller?.zoomIn(sender) }
+    @objc func zoomOut(_ sender: Any?) { controller?.zoomOut(sender) }
+    @objc func zoomToFit(_ sender: Any?) { controller?.zoomToFit(sender) }
+
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        controller?.validateMenuItem(menuItem) ?? false
+    }
 }
 
 /// One timeline window (§5.2): preview, transport bar, lanes, status line and inspector, in NightChrome's dark
@@ -41,7 +54,7 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
     private let log: @MainActor (String) -> Void
     private weak var windows: TimelineWindows?
     private var sheet: NSWindow?
-    private var sheetState: ExportSheetState?
+    private(set) var sheetState: ExportSheetState?
     private var closeAllowed = false
     private var closeTask: Task<Void, Never>?
     private var didShow = false
@@ -66,9 +79,10 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
         preview.log = log
         let chrome = chrome
         let content = content
-        let commitField: @MainActor () -> Void = { [weak window] in
-            chrome.commitDraft()
-            window?.makeFirstResponder(content)
+        // Weak: the views hold this closure, and the content holds the views (final review of #47, I1).
+        let commitField: @MainActor () -> Void = { [weak window, weak chrome, weak content] in
+            chrome?.commitDraft()
+            if let content { window?.makeFirstResponder(content) }
         }
         preview.willInteract = commitField
         lanes.willInteract = commitField
@@ -135,6 +149,7 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
     func close() {
         closeAllowed = true
         endSheet()
+        if let attached = window.attachedSheet { window.endSheet(attached) }
         window.close()
     }
 
@@ -174,7 +189,10 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
         let response = await withCheckedContinuation { continuation in
             alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
         }
-        return response == .alertSecondButtonReturn
+        let stop = response == .alertSecondButtonReturn
+        // Keep Exporting: the progress sheet comes back (final review of #47, M2).
+        if !stop, session.isExporting, !session.isClosed { showExportSheet() }
+        return stop
     }
 
     /// `Stop the export?` / `The export in progress will be cancelled.` / `Keep Exporting` (default), `Stop Export`.
@@ -191,6 +209,8 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
 
     func showExportSheet() {
         guard sheet == nil else { return }
+        // The export takes the document as it is: the caption field's text first (final review of #47, I2).
+        chrome.commitDraft()
         let state = ExportSheetState(model: session.exportSheet())
         if let progress = session.exportProgress { state.progress = progress }
         state.onExport = { [weak self] choices in self?.session.export(choices) }
@@ -238,8 +258,7 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
             case "o": session.setTrimEndAtPlayhead()
             case "z": session.addZoomAtPlayhead()
             case "c":
-                session.addCaptionAtPlayhead()
-                chrome.focusCaptionField += 1
+                chrome.addCaptionAndFocus()
             default: return false
             }
         }

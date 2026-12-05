@@ -27,6 +27,14 @@ final class TimelineChromeModel {
     @ObservationIgnored var draft: (id: UUID, text: String, original: String)?
     @ObservationIgnored weak var session: TimelineSession?
 
+    /// Add Caption; the field takes focus only when a caption was added (final review of #47, M5).
+    func addCaptionAndFocus() {
+        commitDraft()
+        let before = session?.selectedCaption?.id
+        session?.addCaptionAtPlayhead()
+        if let added = session?.selectedCaption?.id, added != before { focusCaptionField += 1 }
+    }
+
     /// Commits the caption field's text to the caption it was typed for, before the selection changes.
     func commitDraft() {
         guard let current = draft, current.text != current.original else { return }
@@ -71,12 +79,9 @@ struct TimelineTransportBar: View {
             Button(TimelineStrings.addZoom) { model.session?.addZoomAtPlayhead() }
                 .buttonStyle(NightButtonStyle())
                 .help(TimelineStrings.addZoomTooltip)
-            Button(TimelineStrings.addCaption) {
-                model.session?.addCaptionAtPlayhead()
-                model.focusCaptionField += 1
-            }
-            .buttonStyle(NightButtonStyle())
-            .help(TimelineStrings.addCaptionTooltip)
+            Button(TimelineStrings.addCaption) { model.addCaptionAndFocus() }
+                .buttonStyle(NightButtonStyle())
+                .help(TimelineStrings.addCaptionTooltip)
             Menu {
                 Button(TimelineStrings.replanZoom) { model.session?.replanZoom() }.disabled(!model.canReplanZoom)
                 Button(TimelineStrings.removeAllZooms) { model.session?.removeAllZooms() }
@@ -173,6 +178,11 @@ struct TimelineInspectorView: View {
                     .onChange(of: id) { _, newID in
                         commit()
                         load(id: newID, text: text)
+                    }
+                    .onChange(of: text) { _, newText in
+                        // Undo, redo or a caption result changed it: show it unless you are typing (final review
+                        // of #47, I5).
+                        if !fieldFocused { load(id: id, text: newText) }
                     }
                 Text(TimelineStrings.captionCounter(draft.count))
                     .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)

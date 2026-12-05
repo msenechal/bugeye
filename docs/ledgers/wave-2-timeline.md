@@ -57,12 +57,20 @@ Copied from the contracts ledger (Wave 1 K39):
 - Ruling (final review of #44, M5): Quick GIF shows its panel after loading (≤ 10 s); backlog. (cost if wrong: low.)
 - Ruling (final review of #44 M1, claude-review on #44): a cancel that lands while delivery moves the file removes the moved file and its `.srt` and delivers nothing (no clipboard, no badge, no `created`); the job reports it cancelled, with no alert. (cost if wrong: none.)
 
+- Ruling (claude-review on #47): typed caption text is kept in the chrome model and committed by id before any lane or preview click, before the export sheet, and before the window closes; the preview's drain flag is set before its task; a player item made after teardown is dropped; the filmstrip retries failed frames and makes at most 4 at once. (cost if wrong: none.)
+- Ruling (claude-review on #47): a stale `.srt` with the export's final stem is replaced, as L6 says; not changed. (cost if wrong: low, as L6 prices it.)
+- Ruling (final review of #47, I1–I6): weak captures in the field-commit closure (a closed window was kept alive); the content view answers Undo, Redo, Delete and the zoom actions so NSWindow's own undo manager never takes them; the yellow frame is a `CAShapeLayer` above the player layer; the caption field reloads its text after undo/redo unless you are typing; playback starts only after its seek completes. (cost if wrong: none.)
+- Ruling (final review of #47, M4): ⌘E opens the sheet while the caption field is editing too, after committing the field's text (the spec lists ⌘E with the keys the field takes; opening the sheet loses nothing now). (cost if wrong: low.)
+- Ruling (final review of #47, M8): a second timeline window open at once doesn't save its frame (AppKit allows one window per autosave name); the first one's frame is what is remembered. (cost if wrong: none.)
+- Ruling (final review of #47, I7): "the caption field swallows keys while editing" is tested through the chrome model's `isEditingCaption`, not a real field editor; the Mac batch covers it by hand (checklist F2). (cost if wrong: low.)
+
 ## Waiting on user
 
 Nothing yet.
 
 ## Backlog
 
+- 2026-12-05, #47 final review M7: the filmstrip makes a new asset and generator per frame and its cache has no bound; reuse one generator, bound the cache.
 - 2026-12-05, #44 final review M5: show the Quick GIF panel before loading, with a placeholder summary.
 - 2026-12-05, #44 final review M6: a test with a window export and a Quick GIF running together (one quit alert); a test where the preparer ignores cancellation (the `!isClosed` guard).
 - 2026-12-05, #39 final review M6: an MP4 delivered to the temp folder leaves its `.srt` there; Quick Access's Save moves only the movie, so the subtitles are purged with the temp folder.
