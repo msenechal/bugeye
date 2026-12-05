@@ -12,7 +12,7 @@ Trust this file and `git log` over memory.
 | 2 | done | 0893837 | `ExportBudgetTests` seen failing on `cannot find 'ExportBudget' in scope`, then 12 passing |
 | PR 1 | ready | #36 | linux, macos, review green on 4adeb3a; claude-review: 1 Minor (Int64 trap) |
 | review fix | done | 0a42f26 | estimates saturate; `hugeInputsSaturateInsteadOfTrapping` crashed first |
-| final review | done | (next commit) | fresh review: 0 Critical, 0 Important, 6 Minor; claude-review's second pass: 3 Minor (overlapping). Fixed M2 (deadline capped at a year), M3 (sub-2 px source kept), M4 (negative GIF side), M5 (test name), docs (test count 16); the three new tests failed first (compile on `maximumDeadline`, then values) |
+| final review | done | 9123a23 | fresh review: 0 Critical, 0 Important, 6 Minor; claude-review's second pass: 3 Minor (overlapping). Fixed M2 (deadline capped at a year), M3 (sub-2 px source kept), M4 (negative GIF side), M5 (test name), docs (test count 16); the three new tests failed first (compile on `maximumDeadline`, then values) |
 
 ## Rulings
 
