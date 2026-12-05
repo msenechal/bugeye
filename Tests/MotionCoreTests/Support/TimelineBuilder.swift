@@ -97,7 +97,9 @@ struct SeededGenerator: RandomNumberGenerator {
     mutating func range(_ a: Double, _ b: Double) -> Double { a + (b - a) * unit() }
 }
 
-func element(_ role: String, _ title: String?, subrole: String? = nil, frame: Rect2D = Rect2D(x: 0, y: 0, width: 80, height: 24))
+func element(
+    _ role: String, _ title: String?, subrole: String? = nil, frame: Rect2D = Rect2D(x: 0, y: 0, width: 80, height: 24)
+)
     -> TimelineElement
 {
     TimelineElement(role: role, subrole: subrole, title: title, frame: frame)!

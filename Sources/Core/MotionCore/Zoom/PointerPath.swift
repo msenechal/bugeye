@@ -13,9 +13,13 @@ public struct PointerPath: Sendable {
     public let samples: [Sample]
 
     public init(timeline: TimelineFile?, area: Size2D) {
+        self.init(lines: ZoomInputs.sortedLines(timeline), area: area)
+    }
+
+    init(lines: [TimelineLine], area: Size2D) {
         self.area = area
         var samples: [Sample] = []
-        for line in ZoomInputs.sortedLines(timeline) {
+        for line in lines {
             let point: Point2D
             switch line.event {
             case .move(let p): point = p
@@ -32,7 +36,18 @@ public struct PointerPath: Sendable {
             }
         }
         self.samples = samples
+        var length = 0.0
+        var cumulative: [Double] = []
+        cumulative.reserveCapacity(samples.count)
+        for (i, sample) in samples.enumerated() {
+            if i > 0 { length += FastMotion.distance(samples[i - 1].point, sample.point) }
+            cumulative.append(length)
+        }
+        self.cumulative = cumulative
     }
+
+    /// cumulative[i]: the path length from the first sample to sample i.
+    let cumulative: [Double]
 
     public var centre: Point2D { Point2D(x: area.width / 2, y: area.height / 2) }
 
@@ -79,11 +94,22 @@ public struct ZoomInputs: Sendable {
         public var point: Point2D
         /// The clicked element's frame, when the timeline has one for this click.
         public var elementFrame: Rect2D?
+
+        public init(t: Double, point: Point2D, elementFrame: Rect2D? = nil) {
+            self.t = t
+            self.point = point
+            self.elementFrame = elementFrame
+        }
     }
 
     public struct Scroll: Hashable, Sendable {
         public var t: Double
         public var point: Point2D
+
+        public init(t: Double, point: Point2D) {
+            self.t = t
+            self.point = point
+        }
     }
 
     public let area: Size2D
@@ -98,8 +124,8 @@ public struct ZoomInputs: Sendable {
 
     public init(timeline: TimelineFile?, area: Size2D) {
         self.area = area
-        pointer = PointerPath(timeline: timeline, area: area)
         let lines = Self.sortedLines(timeline)
+        pointer = PointerPath(lines: lines, area: area)
         var frames: [Int: Rect2D] = [:]
         for line in lines {
             if case .element(let click, let element) = line.event { frames[click] = element.frame }
@@ -129,6 +155,7 @@ public struct ZoomInputs: Sendable {
     /// The timeline's lines sorted by time, stable.
     static func sortedLines(_ timeline: TimelineFile?) -> [TimelineLine] {
         guard let lines = timeline?.lines else { return [] }
+        if zip(lines, lines.dropFirst()).allSatisfy({ $0.t <= $1.t }) { return lines }
         return lines.enumerated().sorted { ($0.element.t, $0.offset) < ($1.element.t, $1.offset) }.map(\.element)
     }
 }

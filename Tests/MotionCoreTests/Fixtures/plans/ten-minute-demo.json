@@ -1,0 +1,1046 @@
+[
+  {
+    "end" : 2.4,
+    "focusX" : 960,
+    "focusY" : 540,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 0
+  },
+  {
+    "end" : 9.907999999999998,
+    "focusX" : 760.2078221994489,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 7.507999999999998
+  },
+  {
+    "end" : 13.277999999999999,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 9.907999999999998
+  },
+  {
+    "end" : 14.933,
+    "focusX" : 1145.423289825474,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 13.277999999999999
+  },
+  {
+    "end" : 18.37,
+    "focusX" : 640,
+    "focusY" : 412.78523109009154,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 14.933
+  },
+  {
+    "end" : 23.034,
+    "focusX" : 1280,
+    "focusY" : 678.2240124549778,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 20.354
+  },
+  {
+    "end" : 28.883,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 26.238
+  },
+  {
+    "end" : 33.181000000000004,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 28.885
+  },
+  {
+    "end" : 39.940000000000005,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 37.54
+  },
+  {
+    "end" : 42.656000000000006,
+    "focusX" : 775.871817908484,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 39.940000000000005
+  },
+  {
+    "end" : 47.929,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 42.713
+  },
+  {
+    "end" : 50.81,
+    "focusX" : 693.2470919530982,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 47.929
+  },
+  {
+    "end" : 52.619,
+    "focusX" : 640,
+    "focusY" : 540.9169519051497,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 50.81
+  },
+  {
+    "end" : 54.258,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 52.619
+  },
+  {
+    "end" : 62.417,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 59.057
+  },
+  {
+    "end" : 66.301,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 63.101
+  },
+  {
+    "end" : 70.94200000000001,
+    "focusX" : 643.775958887718,
+    "focusY" : 700.6539384035526,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 67.742
+  },
+  {
+    "end" : 77.937,
+    "focusX" : 1065.7067926837137,
+    "focusY" : 512.6741191096537,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 74.737
+  },
+  {
+    "end" : 82.795,
+    "focusX" : 850.907581680501,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 78.819
+  },
+  {
+    "end" : 89.393,
+    "focusX" : 758.0077273800594,
+    "focusY" : 473.5904136837037,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 86.521
+  },
+  {
+    "end" : 94.195,
+    "focusX" : 1152,
+    "focusY" : 596.1823827612691,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.25,
+    "start" : 90.672
+  },
+  {
+    "end" : 98.513,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 96.113
+  },
+  {
+    "end" : 101.163,
+    "focusX" : 1213.0717613438549,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 98.513
+  },
+  {
+    "end" : 112.565,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 108.544
+  },
+  {
+    "end" : 118.128,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 114.569
+  },
+  {
+    "end" : 122.022,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 119.188
+  },
+  {
+    "end" : 123.988,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 122.022
+  },
+  {
+    "end" : 127.70700000000001,
+    "focusX" : 640,
+    "focusY" : 494.9032031308975,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 123.988
+  },
+  {
+    "end" : 131.08299999999997,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 128.683
+  },
+  {
+    "end" : 134.259,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 131.395
+  },
+  {
+    "end" : 135.34699999999998,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 134.259
+  },
+  {
+    "end" : 145.21599999999998,
+    "focusX" : 1046.322594572227,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 141.129
+  },
+  {
+    "end" : 147.92899999999997,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 145.529
+  },
+  {
+    "end" : 155.701,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 148.196
+  },
+  {
+    "end" : 163.238,
+    "focusX" : 886.8149524107074,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 160.038
+  },
+  {
+    "end" : 169.19299999999998,
+    "focusX" : 1280,
+    "focusY" : 414.0674159121968,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 165.993
+  },
+  {
+    "end" : 178.07899999999998,
+    "focusX" : 690.7081437170222,
+    "focusY" : 376.3405428973007,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 171.673
+  },
+  {
+    "end" : 180.75799999999998,
+    "focusX" : 640,
+    "focusY" : 361.39093457156105,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 178.07899999999998
+  },
+  {
+    "end" : 183.22199999999998,
+    "focusX" : 640,
+    "focusY" : 374.77679450471874,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 180.822
+  },
+  {
+    "end" : 191.72199999999998,
+    "focusX" : 1263.0956565863858,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 187.575
+  },
+  {
+    "end" : 194.771,
+    "focusX" : 992.4367189473232,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 191.72199999999998
+  },
+  {
+    "end" : 202.45299999999997,
+    "focusX" : 1236.1507717136576,
+    "focusY" : 613.907876666748,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 198.166
+  },
+  {
+    "end" : 206.682,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 202.991
+  },
+  {
+    "end" : 212.36499999999998,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 209.965
+  },
+  {
+    "end" : 215.03,
+    "focusX" : 1229.7313849791933,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 212.36499999999998
+  },
+  {
+    "end" : 226.03799999999998,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 218.732
+  },
+  {
+    "end" : 231.923,
+    "focusX" : 991.3199200971999,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 227.37
+  },
+  {
+    "end" : 235.708,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 232.088
+  },
+  {
+    "end" : 243.83499999999998,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 239.225
+  },
+  {
+    "end" : 248.20099999999996,
+    "focusX" : 1229.078964961223,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 245.801
+  },
+  {
+    "end" : 253.628,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 250.428
+  },
+  {
+    "end" : 257.341,
+    "focusX" : 1280,
+    "focusY" : 574.5432338135834,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 254.469
+  },
+  {
+    "end" : 259.741,
+    "focusX" : 640,
+    "focusY" : 545.9625673929881,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 257.341
+  },
+  {
+    "end" : 268.829,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 265.601
+  },
+  {
+    "end" : 271.556,
+    "focusX" : 1280,
+    "focusY" : 601.401811336851,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 268.829
+  },
+  {
+    "end" : 275.018,
+    "focusX" : 1280,
+    "focusY" : 601.401811336851,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 271.818
+  },
+  {
+    "end" : 278.142,
+    "focusX" : 1202.8744818611174,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 275.742
+  },
+  {
+    "end" : 285.15,
+    "focusX" : 1280,
+    "focusY" : 608.5545974509147,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 280.88
+  },
+  {
+    "end" : 292.34499999999997,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 289.856
+  },
+  {
+    "end" : 294.325,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 292.34499999999997
+  },
+  {
+    "end" : 303.28999999999996,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 299.662
+  },
+  {
+    "end" : 310.507,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 307.391
+  },
+  {
+    "end" : 318.058,
+    "focusX" : 1156.8668048483999,
+    "focusY" : 432.7231416871355,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 315.658
+  },
+  {
+    "end" : 324.543,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 320.516
+  },
+  {
+    "end" : 330.682,
+    "focusX" : 1029.9481670836317,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 324.543
+  },
+  {
+    "end" : 338.339,
+    "focusX" : 1280,
+    "focusY" : 379.4808199523883,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 333.337
+  },
+  {
+    "end" : 347.7,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 345.3
+  },
+  {
+    "end" : 350.896,
+    "focusX" : 640,
+    "focusY" : 504.0853503396306,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 347.7
+  },
+  {
+    "end" : 355.46,
+    "focusX" : 640,
+    "focusY" : 431.2729768787899,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 351.197
+  },
+  {
+    "end" : 360.324,
+    "focusX" : 1152,
+    "focusY" : 453.77882895067285,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.25,
+    "start" : 355.461
+  },
+  {
+    "end" : 369.151,
+    "focusX" : 1152,
+    "focusY" : 646.4355061838529,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.25,
+    "start" : 364.197
+  },
+  {
+    "end" : 376.602,
+    "focusX" : 1086.5420647309757,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 372.474
+  },
+  {
+    "end" : 387.33,
+    "focusX" : 1144.8569551308738,
+    "focusY" : 648,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.25,
+    "start" : 381.312
+  },
+  {
+    "end" : 395.95599999999996,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 387.33
+  },
+  {
+    "end" : 402.021,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 396.407
+  },
+  {
+    "end" : 407.356,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 402.021
+  },
+  {
+    "end" : 410.82099999999997,
+    "focusX" : 801.4721224689133,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 407.621
+  },
+  {
+    "end" : 417.26599999999996,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 410.82099999999997
+  },
+  {
+    "end" : 422.092,
+    "focusX" : 640,
+    "focusY" : 604.2423336670636,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 419.692
+  },
+  {
+    "end" : 428.96,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 423.177
+  },
+  {
+    "end" : 431.113,
+    "focusX" : 640,
+    "focusY" : 513.7072008907874,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 428.96
+  },
+  {
+    "end" : 435.231,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 432.031
+  },
+  {
+    "end" : 444.693,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 441.039
+  },
+  {
+    "end" : 449.045,
+    "focusX" : 830.7387649758501,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 446.128
+  },
+  {
+    "end" : 454.361,
+    "focusX" : 1280,
+    "focusY" : 701.2637987190607,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 451.961
+  },
+  {
+    "end" : 460.58799999999997,
+    "focusX" : 1280,
+    "focusY" : 491.6359145392639,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 456.092
+  },
+  {
+    "end" : 463.245,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 460.845
+  },
+  {
+    "end" : 469.722,
+    "focusX" : 755.3692925744945,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 465.99
+  },
+  {
+    "end" : 473.995,
+    "focusX" : 640,
+    "focusY" : 488.4129586768091,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 470.795
+  },
+  {
+    "end" : 476.49199999999996,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 473.995
+  },
+  {
+    "end" : 481.58299999999997,
+    "focusX" : 1280,
+    "focusY" : 599.2209010866587,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 477.534
+  },
+  {
+    "end" : 484.599,
+    "focusX" : 1280,
+    "focusY" : 366.498291793304,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 481.73
+  },
+  {
+    "end" : 495.296,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 486.828
+  },
+  {
+    "end" : 500.03499999999997,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 497.564
+  },
+  {
+    "end" : 507.408,
+    "focusX" : 1003.8429161499164,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 502.083
+  },
+  {
+    "end" : 511.82599999999996,
+    "focusX" : 1152,
+    "focusY" : 444.0533267730243,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.25,
+    "start" : 507.408
+  },
+  {
+    "end" : 515.85,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 512.884
+  },
+  {
+    "end" : 518.5690000000001,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 515.85
+  },
+  {
+    "end" : 523.6740000000001,
+    "focusX" : 811.9303538176482,
+    "focusY" : 648,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.25,
+    "start" : 518.5690000000001
+  },
+  {
+    "end" : 526.5540000000001,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 523.6740000000001
+  },
+  {
+    "end" : 533.5260000000001,
+    "focusX" : 1280,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 528.212
+  },
+  {
+    "end" : 535.5400000000001,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 533.5260000000001
+  },
+  {
+    "end" : 537.738,
+    "focusX" : 1185.0094311976839,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 535.5400000000001
+  },
+  {
+    "end" : 540.1880000000001,
+    "focusX" : 640,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 537.738
+  },
+  {
+    "end" : 544.673,
+    "focusX" : 644.2914655959792,
+    "focusY" : 382.24899819646816,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 541.951
+  },
+  {
+    "end" : 551.692,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 547.383
+  },
+  {
+    "end" : 556.945,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 553.35
+  },
+  {
+    "end" : 563.062,
+    "focusX" : 1254.354635133804,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 557.017
+  },
+  {
+    "end" : 565.205,
+    "focusX" : 1097.414738424601,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 563.062
+  },
+  {
+    "end" : 571.6700000000001,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 566.444
+  },
+  {
+    "end" : 577.2460000000001,
+    "focusX" : 1280,
+    "focusY" : 616.0633059280547,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 574.277
+  },
+  {
+    "end" : 580.9320000000001,
+    "focusX" : 1280,
+    "focusY" : 460.87859436610665,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 578.532
+  },
+  {
+    "end" : 587.721,
+    "focusX" : 803.3282217590828,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 584.359
+  },
+  {
+    "end" : 589.998,
+    "focusX" : 1269.215118626158,
+    "focusY" : 720,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 587.721
+  },
+  {
+    "end" : 593.1750000000001,
+    "focusX" : 640,
+    "focusY" : 360,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 590.775
+  },
+  {
+    "end" : 594.3170000000001,
+    "focusX" : 1280,
+    "focusY" : 360,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 1.5,
+    "start" : 593.1750000000001
+  }
+]

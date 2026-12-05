@@ -57,3 +57,28 @@ import Testing
         #expect(Self.intervals(b).count == 2)
     }
 }
+
+@Suite struct FastMotionAgreementTests {
+    /// `intervals` walks the samples; it must read the same speeds as `speed(at:)`.
+    @Test func intervalsAgreeWithSpeedOnRandomPaths() {
+        for seed in 1...50 {
+            var g = SeededGenerator(seed: UInt64(seed))
+            var b = TimelineBuilder()
+            var t = 0.0
+            for _ in 0..<200 {
+                t += g.range(0.001, 0.15)
+                b.move(t, g.range(0, 1440), g.range(0, 900))
+            }
+            let path = PointerPath(timeline: b.file(), area: b.area)
+            let threshold = ZoomRules.fastSpeed(areaWidth: 1440)
+            let fastTimes = path.samples.filter { FastMotion.speed(at: $0.t, path: path) > threshold }.map(\.t)
+            let intervals = FastMotion.intervals(path, areaWidth: 1440)
+            for time in fastTimes {
+                #expect(intervals.contains { $0.start <= time && time <= $0.end }, "seed \(seed) at \(time)")
+            }
+            for interval in intervals {
+                #expect(fastTimes.contains(interval.start) && fastTimes.contains(interval.end), "seed \(seed)")
+            }
+        }
+    }
+}
