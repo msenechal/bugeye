@@ -101,9 +101,5 @@ Plan rulings P1–P14 are in the plan. Every later deviation is recorded here as
 
 ## Backlog
 
-- (PR #15 review I2, 30 Nov 2026) `ImageIOFileReader.pixels(of:rows:)` decodes a PNG from the top for every strip: a 60,000 px scrolling capture (Wave 2) would decode it about 30 times. Measure in the Mac batch; for Wave 2, decode once into a strip cache, or use an incremental source.
+Moved to `docs/backlog.md` by the wave-closing PR (contracts K39, 5 Dec 2026).
 
-- (PR #5 review M2, 28 Nov 2026) `FindTests`: `emojiAndCombiningMarksCountAsOneCharacter` has no uncomposable combining mark (add `q\u{301}` found by `q`); `aMatchOfOnlySpacesInsideTheLineIsSkipped` only exercises the whitespace-query guard (the nil-box skip looks unreachable); a hand-built line with decomposed text matched by a precomposed query is untested.
-- (PR #5 review M4) A line starting with a stray combining mark (`"\u{301}ab"`) makes `matches(of: "ab")` return `0..<3`: characters that fold to nothing are absorbed at a run's start. Follows the spec's wording; at most a comment.
-- (PR #5 review M5) `eventually` (test helper) polls with real 1 ms sleeps; it is used from slice 2 on.
-- (PR #5 review M7) `FakeTextReaderTests` waits with unbounded `while … { await Task.yield() }` loops; a broken fake would hang the test instead of failing it.

@@ -109,5 +109,5 @@ Slice 5 (wiring), final review of PR #28 (fresh reviewer): 0 Critical, 2 Importa
 
 ## Backlog:
 
-- `CaptureWiring` could take its adapters from `AppServices` (or the registrar install its Carbon handler lazily), so shell tests don't install a Carbon event handler (slice 5 review M1).
-- Hotkey letters use US key positions (`kVK_ANSI_*`); resolve them through the current keyboard layout (`UCKeyTranslate`) so a letter binding works on AZERTY (slice 3 review M5).
+Moved to `docs/backlog.md` by the wave-closing PR (contracts K39, 5 Dec 2026).
+
