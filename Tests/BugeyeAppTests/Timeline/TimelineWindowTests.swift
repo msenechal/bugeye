@@ -176,6 +176,7 @@ final class TimelineAppFixture {
         #expect(session.document.zoom.isEmpty)
         controller.redo(nil)
         #expect(session.document.zoom.count == 1)
+        session.select(.zoom(session.document.zoom[0].id))
         controller.delete(nil)
         #expect(session.document.zoom.isEmpty)
         controller.zoomIn(nil)
