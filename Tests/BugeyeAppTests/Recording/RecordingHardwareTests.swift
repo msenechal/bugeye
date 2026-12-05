@@ -31,19 +31,31 @@ enum HardwareProbe {
 }
 
 @Suite struct RecordingHardwareTests {
-    /// Records `seconds` of the main display's top-left 200 × 200 pt through the real stream.
-    private func record(_ options: RecordingOptions, seconds: Double, in dir: TempDirectory) async throws -> URL {
+    /// Records `seconds` of the main display's top-left 200 × 200 pt through the real stream, counted from the
+    /// take's first frame. The take starts at the stream's first frame after `beginTake`, and a loaded runner
+    /// delivers it late: a fixed sleep after `beginTake` measured that latency, not the recording (main fbfebc9,
+    /// no frame in 1 s, then 0.48 s of 1.5 s). Nil, with an issue, when no movie was made.
+    private func record(_ options: RecordingOptions, seconds: Double, in dir: TempDirectory) async throws -> URL? {
         let url = dir.file("Take-\(UUID().uuidString.lowercased()).mov")
-        let recorder = StreamRecorder(callbacks: StreamRecorder.Callbacks())
+        let started = Flag()
+        var callbacks = StreamRecorder.Callbacks()
+        callbacks.firstFrame = { _, _ in started.set() }
+        let recorder = StreamRecorder(callbacks: callbacks)
         try await recorder.prepare(
             StreamRequest(
                 display: CGMainDisplayID(), sourceRect: CGRect(x: 0, y: 0, width: 200, height: 200),
                 options: options, window: nil, overlayWindowIDs: [], output: url))
         recorder.beginTake()
+        await waitUntil(within: .seconds(30)) { started.isSet }
+        guard started.isSet else {
+            Issue.record("the stream delivered no frame in 30 s")
+            await recorder.cancel()
+            return nil
+        }
         try await Task.sleep(for: .seconds(seconds))
         guard case .movie(let movie, let duration) = try await recorder.stop() else {
             Issue.record("no frames were recorded")
-            return url
+            return nil
         }
         #expect(duration > seconds / 2)
         return movie
@@ -54,7 +66,7 @@ enum HardwareProbe {
     func aOneSecondStreamRecording() async throws {
         let dir = try TempDirectory()
         defer { dir.remove() }
-        let movie = try await record(RecordingOptions(), seconds: 1, in: dir)
+        let movie = try #require(try await record(RecordingOptions(), seconds: 1, in: dir))
         let asset = AVURLAsset(url: movie)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
         let format = try #require(try await track.load(.formatDescriptions).first)
@@ -70,7 +82,7 @@ enum HardwareProbe {
     func theMicrophoneIsRecorded() async throws {
         let dir = try TempDirectory()
         defer { dir.remove() }
-        let movie = try await record(RecordingOptions(mic: true), seconds: 1.5, in: dir)
+        let movie = try #require(try await record(RecordingOptions(mic: true), seconds: 1.5, in: dir))
         let tracks = try await AVURLAsset(url: movie).loadTracks(withMediaType: .audio)
         #expect(tracks.count == 1)
     }
@@ -87,9 +99,17 @@ enum HardwareProbe {
         session.addOutput(output)
         session.startRunning()
         defer { session.stopRunning() }
-        for _ in 0..<60 where counter.frames == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        let end = ContinuousClock.now + .seconds(30)
+        while counter.frames == 0, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(50)) }
         #expect(counter.frames > 0)
     }
+}
+
+/// Set once, read from any thread.
+final class Flag: Sendable {
+    private let value = Mutex(false)
+    var isSet: Bool { value.withLock { $0 } }
+    func set() { value.withLock { $0 = true } }
 }
 
 final class FrameCounter: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, Sendable {
