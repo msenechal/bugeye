@@ -78,16 +78,22 @@ func cue(_ start: Double, _ end: Double, _ text: String = "Hello", kind: Caption
     @Test func moveStopsAgainstItsNeighbours() {
         let edit = document()
         let id = edit.zoom[1].id
-        #expect(E.moveZoom(edit, id: id, toStart: 2).zoom.first { $0.id == id }!.range == MediaRange(start: 10, end: 14))
-        #expect(E.moveZoom(edit, id: id, toStart: 39).zoom.first { $0.id == id }!.range == MediaRange(start: 36, end: 40))
+        #expect(
+            E.moveZoom(edit, id: id, toStart: 2).zoom.first { $0.id == id }!.range == MediaRange(start: 10, end: 14))
+        #expect(
+            E.moveZoom(edit, id: id, toStart: 39).zoom.first { $0.id == id }!.range == MediaRange(start: 36, end: 40))
     }
 
     @Test func moveStopsAtTheSourcesEnds() {
         let edit = document()
         let first = edit.zoom[0].id
         let last = edit.zoom[2].id
-        #expect(E.moveZoom(edit, id: first, toStart: -4).zoom.first { $0.id == first }!.range == MediaRange(start: 0, end: 5))
-        #expect(E.moveZoom(edit, id: last, toStart: 58).zoom.first { $0.id == last }!.range == MediaRange(start: 55, end: 60))
+        #expect(
+            E.moveZoom(edit, id: first, toStart: -4).zoom.first { $0.id == first }!.range
+                == MediaRange(start: 0, end: 5))
+        #expect(
+            E.moveZoom(edit, id: last, toStart: 58).zoom.first { $0.id == last }!.range
+                == MediaRange(start: 55, end: 60))
     }
 
     @Test func resizeStartIsBetweenThePreviousEndAndTheEndMinusOne() {

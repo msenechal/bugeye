@@ -36,7 +36,8 @@ import Testing
     let source = URL(fileURLWithPath: "/tmp/Recording 2026-12-05 at 10.03.12.mp4")
 
     @Test func mp4AddsEdited() {
-        #expect(ExportNaming.stem(for: source, format: .mp4(captions: .off)) == "Recording 2026-12-05 at 10.03.12 (edited)")
+        #expect(
+            ExportNaming.stem(for: source, format: .mp4(captions: .off)) == "Recording 2026-12-05 at 10.03.12 (edited)")
     }
 
     @Test func mp4DoesNotAddASecondEdited() {
