@@ -129,11 +129,12 @@ public final class CaptionsPaneModel {
     /// `Download Now`: starts the shared download or joins the running one (S20), then reads the statuses.
     public func downloadNow() async {
         let transcriber = transcriber
+        // Detached on purpose: the download is shared (S20) and keeps going if the pane closes.
         let download = Task.detached { () -> Void in try? await transcriber.downloadModel() }
         // Show "Downloading…" first (final review of #41, M4): wait, briefly, until the download says it runs.
         for _ in 0..<100 {
             if case .downloading = await transcriber.downloadState() { break }
-            try? await Task.sleep(for: .milliseconds(10))
+            try? await sleep(.milliseconds(10))
         }
         await refresh()
         await download.value

@@ -206,9 +206,13 @@ public enum TranscriptRedactor {
     }
 
     static func matches(_ pattern: String, in text: String, group: Int = 0, dotAll: Bool = false) -> [NSRange] {
+        let length = (text as NSString).length
         guard let regex = try? NSRegularExpression(pattern: pattern, options: dotAll ? [.dotMatchesLineSeparators] : [])
-        else { return [] }
-        return regex.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).compactMap {
+        else {
+            // Fail closed (claude-review of #38): a rule that can't run flags everything, so nothing slips through.
+            return length > 0 ? [NSRange(location: 0, length: length)] : []
+        }
+        return regex.matches(in: text, range: NSRange(location: 0, length: length)).compactMap {
             let range = $0.range(at: group)
             return range.location == NSNotFound || range.length == 0 ? nil : range
         }

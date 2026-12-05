@@ -18,6 +18,8 @@ Trust this file and `git log` over memory.
 | PR 1 | ready | 2abf80c | #38; `linux`, `macos`, `review` green on 2abf80c; claude-review: 1 Minor (partial-match test), fixed in a95c678 |
 | 9 | done | 013914c | seen failing on the missing names; a first draft hung the cancellation test (the harness's instant sleep ended the screen budget before the gate held), fixed in the harness |
 | 10 | done | 508274e | seen failing on the missing names |
+| review PR 2 | done | 7ca6ec3, f8a9546 | fresh final review of #41: 0 Critical, 2 Important (tests), 6 Minor |
+| 11–13 | done | (adapters branch) | not compiled here; `macos` run 47529559939 green on the first try |
 
 ## Rulings
 
@@ -40,9 +42,19 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (final review of #41, M5, M6): `sentToClaude` now uses the reason mapping (a cleaner's own `.llm(.missingKey)` sends nothing; test failed first); the second half of a `.tooLong` split checks cancellation first. (cost if wrong: none.)
 - Ruling (final review of #41, M4): Download Now waits (at most 1 s) for the download to report itself running before the first read, so `Downloading…` is the first status. The new test passed before the change (the fake's scheduling happens to order it); kept as a guard. (cost if wrong: none.)
 
+- Ruling (task 11): the run-to-word splitting is `SpeechWords` in `BugeyeCore/Ports/Captions/` (portable, tested on Linux) instead of inside the adapter; the adapter only turns `AttributedString` runs into `SpeechRun`s (tested on macOS with hand-built attributes). (cost if wrong: none.)
+- Ruling (task 11): no `AVAudioConverter` fallback. `AVAssetReader` decodes into any linear-PCM format the analyzer asks for (rate, channels, sample type, interleaving are its output settings), so the reader is asked for the analyzer's format directly; a reader failure is `failed("recognition")`. (cost if wrong: low; a format the reader refuses would fail transcription, seen in the Mac batch.)
+- Ruling (task 11): the speech adapter's own log lines (`speech <n> words in <s> s`, `speech model download ok|failed`) carry counts only. (cost if wrong: none.)
+- Ruling (task 12): `GenerationError.concurrentRequests` maps to `.busy` like `.rateLimited` (both mean "try again shortly"). (cost if wrong: low.)
+- Ruling (task 13): the macOS tests reuse the OCR epic's `VisionCapability` and `DrawnText` (same test target) rather than copying them. The tone fixture is written with `AVAssetWriter` as AAC in an `.m4a`. (cost if wrong: none.)
+- Ruling (S13, S24): first compiled on the `macos` job (run 47529559939, `xcode-27`) with no change: `SpeechTranscriber.isAvailable`, `supportedLocale(equivalentTo:)`, `installedLocales`, `AssetInventory.assetInstallationRequest(supporting:)`, `SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith:)`, `analyzeSequence`, `finalizeAndFinish(through:)`, `cancelAndFinishNow()`, `AnalysisContext.contextualStrings[.general]` with `analyzer.setContext(_:)`, the `audioTimeRange`/`transcriptionConfidence` attributes (settable on a hand-built `AttributedString`), `SystemLanguageModel.Availability` with `appleIntelligenceNotEnabled`/`deviceNotEligible`/`modelNotReady`, `supportsLocale(_:)`, and `GenerationError.exceededContextWindowSize`/`rateLimited`/`concurrentRequests`/`guardrailViolation` all exist as the spec assumed. So contextual strings do reach the recogniser (S24); whether they change spelling is the Mac batch's `recordsWhetherVocabularyChangesSpelling`. (cost if wrong: none.)
+
 ## Answers settled on the SDK (S13, S24)
 
-To be filled by PR 3 from the `macos` job.
+From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:
+- Every Speech and FoundationModels name the spec assumed compiled unchanged (see the S13/S24 ruling above). Contextual strings: `AnalysisContext.contextualStrings[.general]` + `SpeechAnalyzer.setContext(_:)` exist, so the vocabulary reaches the recogniser.
+- On the hosted runner: `SpeechTranscriber.isAvailable == false`, so `availability()` is `unsupported` and `bestAvailableAudioFormat` is nil; `SystemLanguageModel` is `unavailable(deviceNotEligible)`, mapped to `notSupported`. `SpeechProbe` and `OnDeviceModelProbe` tests report `Not run: …` there, and the Vision-gated screen test reports its OCR reason. They run in the Mac batch.
+- Still open for the Mac batch: whether the vocabulary changes spelling (`recordsWhetherVocabularyChangesSpelling` prints it), word timing against the synthesizer's markers (S22), and background rate limiting (S17).
 
 ## Waiting on user
 
