@@ -142,8 +142,14 @@ final class MovieWriter: @unchecked Sendable {
         }
     }
 
-    /// Audio before the first frame, or captured in a pause, is dropped.
+    /// Audio before the first frame, or captured in a pause, is dropped. So is a buffer that isn't ready,
+    /// uncompressed linear PCM (counted in `droppedSamples`): the AAC inputs encode, and `append` raises an
+    /// Objective-C exception for anything else, which ends the app (main 950a55a).
     func appendAudio(_ sample: CMSampleBuffer, source: Int, host: Double) {
+        guard Self.isAppendableAudio(sample) else {
+            droppedSamples += 1
+            return
+        }
         guard hasStarted, source < audio.count, isWriting,
             let time = clock.outputTime(for: host), let copy = retimed(sample, to: time)
         else { return }
@@ -177,6 +183,16 @@ final class MovieWriter: @unchecked Sendable {
             throw Failure.notWriting(writer.error?.localizedDescription ?? "the movie wasn't finished")
         }
         return .movie(url, duration: end)
+    }
+
+    /// Ready, non-empty, uncompressed linear-PCM audio.
+    static func isAppendableAudio(_ sample: CMSampleBuffer) -> Bool {
+        guard CMSampleBufferDataIsReady(sample), CMSampleBufferGetNumSamples(sample) > 0,
+            let format = CMSampleBufferGetFormatDescription(sample),
+            CMFormatDescriptionGetMediaType(format) == kCMMediaType_Audio,
+            let description = CMAudioFormatDescriptionGetStreamBasicDescription(format)
+        else { return false }
+        return description.pointee.mFormatID == kAudioFormatLinearPCM
     }
 
     /// Stops and deletes the file.
