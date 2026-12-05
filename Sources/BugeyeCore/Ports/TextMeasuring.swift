@@ -10,9 +10,9 @@ public struct TextLineMetrics: Hashable, Sendable {
     }
 }
 
-/// Measures one line of text, no wrapping, in pixels at `font.size` (Core Text on macOS). Called on the main actor:
-/// under 1 ms for 64 characters on the user's Mac (K38). Editor (text annotations, step numbers), Recording
-/// (keystroke badge).
+/// Measures one line of text, no wrapping, in pixels at `font.size` (Core Text on macOS). Safe from any thread; under
+/// 1 ms for 64 characters on the user's Mac (K38; Wave 2 contracts A4: the frame composer measures captions off the
+/// main actor). Editor (text annotations, step numbers), Recording (keystroke badge), Motion (captions).
 public protocol TextMeasuring: Sendable {
     func measure(_ line: String, font: FontDescriptor) -> TextLineMetrics
 }

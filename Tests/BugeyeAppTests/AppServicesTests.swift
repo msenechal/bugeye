@@ -22,11 +22,36 @@ import Testing
     @Test func modulesAreGeneralThenEveryWiringsModules() throws {
         let wiringIDs =
             (CaptureWiring.modules + QuickAccessWiring.modules + EditorWiring.modules + RecordingWiring.modules
-            + TextWiring.modules).map(\.id)
+            + TextWiring.modules + CaptionsWiring.modules + TimelineWiring.modules).map(\.id)
         #expect(AppServices.modules.map(\.id) == ["general"] + wiringIDs)
         let app = try services(home: "/Users/m")
         #expect(app.registry.moduleIDs == ["general"] + wiringIDs)
         #expect(app.aiKey.status == .noKey)
+    }
+
+    /// Wave 2 contracts A3: the context holds the client `AIKeySettings` uses, and until the captions wiring PR the
+    /// pipeline is `UnavailableCaptions`.
+    @Test func theContextHoldsTheOneClaudeClientAndCaptionsAreUnavailable() async throws {
+        let llm = FakeLLM()
+        let app = try AppServices(
+            settingsStore: InMemorySettingsStore(), secrets: FakeSecretStore(), metadata: FakeFileMetadataStore(),
+            home: "/Users/m", llm: llm, clipboard: FakeClipboard(), notifier: FakeNotifier(),
+            screenPermission: FakeScreenCapturePermission(granted: true))
+        #expect(app.context.llm as? FakeLLM === llm)
+        #expect(app.llm as? FakeLLM === llm)
+        #expect(app.captions is UnavailableCaptions)
+        let request = CaptionRequest(
+            movie: URL(fileURLWithPath: "/tmp/r.mp4"), capture: CaptureID(), duration: 3, timeline: nil)
+        let result = await app.captions.prepare(request, progress: { _ in })
+        #expect(result.notice == .transcriptionUnavailable)
+    }
+
+    @Test func theTestingContextTakesAnLLM() throws {
+        let dir = try TempDirectory("app-llm")
+        defer { dir.remove() }
+        let llm = FakeLLM()
+        #expect(AppContext.testing(home: dir.url.path, llm: llm).llm as? FakeLLM === llm)
+        #expect(AppContext.testing(home: dir.url.path).llm is FakeLLM)
     }
 
     @Test func buildsWithFakesAndAnEmptyContext() throws {
