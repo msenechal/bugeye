@@ -5,6 +5,7 @@ import CoreMedia
 import Foundation
 import Speech
 import Testing
+import os
 
 @testable import MacAdapters
 
@@ -45,6 +46,7 @@ import Testing
         defer { dir.remove() }
         let url = dir.file("speech.caf")
         let markers = try await SpeechSynthesis.write("Open the settings and click save", to: url)
+        #expect(markers.count >= 6)
         let transcript = try await AppleSpeechTranscriber().transcribe(movie: url, vocabulary: []) { _ in }
         let normal = transcript.words.map { $0.text.lowercased().filter(\.isLetter) }
         for expected in ["open", "settings", "save"] {
@@ -72,13 +74,34 @@ import Testing
 }
 
 /// Writes synthesised speech to a file and returns each word's start from the synthesizer's word markers (S22).
+/// Final review of #48, I6/I7: the synthesizer is kept alive for the whole write, the sink is locked, the wait has a
+/// 30 s limit, and the marker unit is checked against the file's length.
 enum SpeechSynthesis {
-    final class Sink: @unchecked Sendable {
-        var file: AVAudioFile?
-        var markers: [AVSpeechSynthesisMarker] = []
-        var sampleRate: Double = 0
-        var error: (any Error)?
-        var finished = false
+    struct NoMarkers: Error {}
+    struct TimedOut: Error {}
+
+    final class Sink: Sendable {
+        struct State {
+            var file: AVAudioFile?
+            var markers: [AVSpeechSynthesisMarker] = []
+            var sampleRate: Double = 0
+            var bytesPerFrame: Double = 1
+            var frames: Double = 0
+            var error: (any Error)?
+            var continuation: CheckedContinuation<Void, Never>?
+            var finished = false
+        }
+        let state = OSAllocatedUnfairLock<State>(uncheckedState: State())
+
+        func finish() {
+            let continuation: CheckedContinuation<Void, Never>? = state.withLockUnchecked { state in
+                guard !state.finished else { return nil }
+                state.finished = true
+                defer { state.continuation = nil }
+                return state.continuation
+            }
+            continuation?.resume()
+        }
     }
 
     static func write(_ text: String, to url: URL) async throws -> [(String, Double)] {
@@ -86,37 +109,58 @@ enum SpeechSynthesis {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         let sink = Sink()
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            synthesizer.write(utterance) { buffer in
-                guard let pcm = buffer as? AVAudioPCMBuffer else { return }
-                if pcm.frameLength == 0 {
-                    if !sink.finished {
-                        sink.finished = true
-                        done.resume()
-                    }
-                    return
+        let timer = Task {
+            try await Task.sleep(for: .seconds(30))
+            sink.state.withLockUnchecked { $0.error = $0.error ?? TimedOut() }
+            sink.finish()
+        }
+        await withExtendedLifetime(synthesizer) {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                let already = sink.state.withLockUnchecked { state -> Bool in
+                    state.continuation = done
+                    return state.finished
                 }
-                do {
-                    if sink.file == nil {
-                        sink.sampleRate = pcm.format.sampleRate
-                        sink.file = try AVAudioFile(
-                            forWriting: url, settings: pcm.format.settings, commonFormat: pcm.format.commonFormat,
-                            interleaved: pcm.format.isInterleaved)
+                if already { done.resume() }
+                synthesizer.write(utterance) { buffer in
+                    guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+                    if pcm.frameLength == 0 { return sink.finish() }
+                    sink.state.withLockUnchecked { state in
+                        do {
+                            if state.file == nil {
+                                state.sampleRate = pcm.format.sampleRate
+                                state.bytesPerFrame = Double(pcm.format.streamDescription.pointee.mBytesPerFrame)
+                                state.file = try AVAudioFile(
+                                    forWriting: url, settings: pcm.format.settings,
+                                    commonFormat: pcm.format.commonFormat, interleaved: pcm.format.isInterleaved)
+                            }
+                            try state.file?.write(from: pcm)
+                            state.frames += Double(pcm.frameLength)
+                        } catch {
+                            state.error = error
+                        }
                     }
-                    try sink.file?.write(from: pcm)
-                } catch {
-                    sink.error = error
+                } toMarkerCallback: { markers in
+                    sink.state.withLockUnchecked { $0.markers += markers }
                 }
-            } toMarkerCallback: { markers in
-                sink.markers += markers
             }
         }
-        sink.file = nil
-        if let error = sink.error { throw error }
+        timer.cancel()
+        let state = sink.state.withLockUnchecked { state -> Sink.State in
+            state.file = nil
+            return state
+        }
+        if let error = state.error { throw error }
+        let words = state.markers.filter { $0.mark == .word }
+        guard !words.isEmpty, state.sampleRate > 0 else { throw NoMarkers() }
+        // `byteSampleOffset` is documented as a byte offset; take it as samples only if that keeps every marker
+        // inside the file, else as bytes.
+        let duration = state.frames / state.sampleRate
+        let asSamples = words.allSatisfy { Double($0.byteSampleOffset) / state.sampleRate <= duration + 0.05 }
+        let divisor = asSamples ? state.sampleRate : state.sampleRate * max(state.bytesPerFrame, 1)
         let ns = text as NSString
-        return sink.markers.filter { $0.mark == .word }.map { marker in
+        return words.map { marker in
             let word = ns.substring(with: marker.textRange).lowercased().filter(\.isLetter)
-            return (word, Double(marker.byteSampleOffset) / max(sink.sampleRate, 1))
+            return (word, Double(marker.byteSampleOffset) / divisor)
         }
     }
 }
