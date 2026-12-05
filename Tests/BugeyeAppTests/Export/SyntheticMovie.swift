@@ -96,11 +96,18 @@ enum SyntheticMovie {
         let chunks = audio == nil ? 0 : Int((duration * Double(sampleRate) / Double(audioChunk)).rounded(.up))
         var frame = 0
         var chunk = 0
+        var lastProgress = ContinuousClock.now
+        // Earliest first, but whichever input is ready when the earlier one isn't: the writer can hold one input
+        // until the other catches up past the encoder's lookahead (macos run 47529057962).
         while frame < frames || chunk < chunks {
+            guard writer.status == .writing else {
+                throw Failure(writer.error?.localizedDescription ?? "the writer stopped")
+            }
             let videoTime = frame < frames ? Double(frame) / Double(fps) : .infinity
             let audioTime = chunk < chunks ? Double(chunk * audioChunk) / Double(sampleRate) : .infinity
-            if videoTime <= audioTime {
-                try await waitUntilReady(video, writer)
+            let videoReady = frame < frames && video.isReadyForMoreMediaData
+            let audioReady = chunk < chunks && (audio?.input.isReadyForMoreMediaData ?? false)
+            if videoReady && (videoTime <= audioTime || !audioReady) {
                 guard let pool = adaptor.pixelBufferPool else { throw Failure("no pixel buffer pool") }
                 var buffer: CVPixelBuffer?
                 guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer) == kCVReturnSuccess,
@@ -110,13 +117,19 @@ enum SyntheticMovie {
                 guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: Int32(fps)))
                 else { throw Failure(writer.error?.localizedDescription ?? "frame \(frame) refused") }
                 frame += 1
-            } else if let audio {
-                try await waitUntilReady(audio.input, writer)
+                lastProgress = ContinuousClock.now
+            } else if audioReady, let audio {
                 let sample = try toneSample(chunk: chunk, format: audio.format)
                 guard audio.input.append(sample) else {
                     throw Failure(writer.error?.localizedDescription ?? "audio \(chunk) refused")
                 }
                 chunk += 1
+                lastProgress = ContinuousClock.now
+            } else {
+                guard ContinuousClock.now - lastProgress < .seconds(10) else {
+                    throw Failure("no input was ready within 10 s (frame \(frame), audio \(chunk))")
+                }
+                try await Task.sleep(for: .milliseconds(2))
             }
         }
         video.markAsFinished()
@@ -145,17 +158,6 @@ enum SyntheticMovie {
             value = value << 1 | (bright ? 1 : 0)
         }
         return value
-    }
-
-    private static func waitUntilReady(_ input: AVAssetWriterInput, _ writer: AVAssetWriter) async throws {
-        let limit = ContinuousClock.now + .seconds(10)
-        while !input.isReadyForMoreMediaData {
-            guard writer.status == .writing else {
-                throw Failure(writer.error?.localizedDescription ?? "the writer stopped")
-            }
-            guard ContinuousClock.now < limit else { throw Failure("the input wasn't ready within 10 s") }
-            try await Task.sleep(for: .milliseconds(2))
-        }
     }
 
     private static func draw(_ content: Content, frame: Int, into buffer: CVPixelBuffer) -> Bool {
