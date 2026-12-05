@@ -63,6 +63,10 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (task 15): debug handlers are synchronous, so `captions.state` answers the last read and starts a new one (also read once at launch); `captions.prepare` uses a fresh `CaptureID` and the movie's own duration. (cost if wrong: none; debug builds only.)
 - Ruling (task 14): the pane shows each option's note under it (radio group), and the consent alert's dismissal by any means other than `Use Claude` is `Cancel`. (cost if wrong: low.)
 
+- Ruling (final review of #51, I1 Important, and claude-review): `captions.prepare` split on spaces, so every recording path (names hold spaces) and the timeline under "Application Support" broke. The timeline now starts at the first " /"; a missing movie answers `error: movie path`, an unreadable timeline `error: timeline`. Tests `preparePathsMayHoldSpaces`, `prepareRefusesAMissingMovieOrTimeline` (macOS).
+- Ruling (final review of #51, I2/I3 Important): the checklist installs a debug build, defines the `dbg` helper and gives exact commands for D–F; B.3 quotes the full S19 "off" line and says to turn Apple Intelligence off for that step. A.1 and B.1 quote the Claude note and the alert body verbatim (M7).
+- Ruling (final review of #51, minors): `captions.state` reads have a generation check and the JSON is tested whole; the pane render test is named a smoke test and asserts the model's text; `SpeechWords` documents that leading rangeless text with no following word is dropped. Not changed: `AppServicesTests` (contract, M5) and the alert's SwiftUI buttons themselves (not reachable from a unit test; the binding and model actions are).
+
 ## Answers settled on the SDK (S13, S24)
 
 From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:

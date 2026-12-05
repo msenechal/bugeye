@@ -79,15 +79,25 @@ import Testing
     }
 
     @Test(arguments: [SpeechAvailability.ready, .needsDownload, .unsupported])
-    func rendersEachSpeechStatus(_ availability: SpeechAvailability) async {
+    func rendersEachSpeechStatusSmoke(_ availability: SpeechAvailability) async {
         let model = CaptionsPaneModel(
             store: InMemorySettingsStore(), speech: FakeSpeechTranscriber(availability: availability),
             onDevice: FakeCaptionCleaner(availability: .unavailable(.appleIntelligenceOff)))
         await model.refresh()
+        // A smoke render (a Form always has height); the text it shows is the model's, asserted here.
         #expect(render(CaptionsPane(model: model)).height > 0)
+        let expected: SpeechModelStatus =
+            switch availability {
+            case .ready: .installed
+            case .needsDownload: .needsDownload
+            case .unsupported: .unsupported
+            }
+        #expect(model.speech == expected)
+        #expect(model.speech?.offersDownload == (availability == .needsDownload))
+        #expect(model.appleIntelligenceLine == AppleIntelligenceStatus.off.message(for: .onDevice))
     }
 
-    @Test func theConsentAlertsButtonsAndDismissal() {
+    @Test func theConsentBindingAndTheModelsAnswers() {
         let store = InMemorySettingsStore()
         let model = CaptionsPaneModel(store: store, speech: FakeSpeechTranscriber(), onDevice: FakeCaptionCleaner())
         let pane = CaptionsPane(model: model, activate: {})
@@ -104,6 +114,37 @@ import Testing
     }
 
     #if DEBUG
+        /// Final review of #51, I1: recording names and Application Support hold spaces.
+        @Test func preparePathsMayHoldSpaces() {
+            let movie = "/Users/m/Pictures/Bugeye/Recording 2026-12-05 at 14.03.12.mp4"
+            let timeline = "/Users/m/Library/Application Support/dev.msenechal.bugeye/Timelines/x.timeline.jsonl"
+            #expect(DebugCaptions.paths(movie)! == (movie, nil))
+            #expect(DebugCaptions.paths("\(movie) \(timeline)")! == (movie, timeline))
+            #expect(DebugCaptions.paths("relative.mov") == nil)
+        }
+
+        @Test func prepareRefusesAMissingMovieOrTimeline() throws {
+            let home = try TempDirectory("home")
+            defer { home.remove() }
+            let movie = home.file("a b.mov")
+            try Data("x".utf8).write(to: movie)
+            let debug = DebugCaptions(
+                pipeline: UnavailableCaptions(), store: InMemorySettingsStore(), speech: FakeSpeechTranscriber(),
+                onDevice: FakeCaptionCleaner())
+            #expect(debug.prepare("/nowhere/x.mov") == "error: movie path")
+            #expect(debug.prepare("\(movie.path) /nowhere/t.timeline.jsonl") == "error: timeline")
+            #expect(debug.prepare(movie.path) == "started")
+        }
+
+        @Test func theStateCommandsJSON() async {
+            let debug = DebugCaptions(
+                pipeline: UnavailableCaptions(), store: InMemorySettingsStore(),
+                speech: FakeSpeechTranscriber(availability: .needsDownload),
+                onDevice: FakeCaptionCleaner(availability: .unavailable(.appleIntelligenceOff)))
+            await debug.refresh()
+            #expect(debug.currentState() == #"{"cleanup":"onDevice","onDevice":"off","speech":"needsDownload"}"#)
+        }
+
         @Test func theResultCommandsJSON() {
             let cue = CaptionCue(range: MediaRange(start: 1, end: 2.5), text: "Click \"Play\"", kind: .action)
             let result = CaptionResult(transcript: nil, cues: [cue], origin: .actions, notice: .actions)

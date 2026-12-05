@@ -15,6 +15,8 @@
         private var onDeviceState = "notReady"
         private var speechState = "needsDownload"
         private var running: Task<Void, Never>?
+        /// Bumped by each refresh, so a read that finishes after a newer one started is dropped (review of #51).
+        private var generation = 0
         private(set) var result: CaptionResult?
 
         init(
@@ -37,18 +39,26 @@
             context.onLaunch { [weak debug] in Task { await debug?.refresh() } }
         }
 
+        /// The last read (one call behind; also read once at launch), and a new read started.
         func state() -> String {
             Task { await refresh() }
+            return currentState()
+        }
+
+        func currentState() -> String {
             let cleanup = CaptionSettings.load(from: store).engine.rawValue
             return "{\"cleanup\":\"\(cleanup)\",\"onDevice\":\"\(onDeviceState)\",\"speech\":\"\(speechState)\"}"
         }
 
         func refresh() async {
+            generation += 1
+            let started = generation
             let speech = speech
             let onDevice = onDevice
             let (cleaner, model) = await Task.detached {
                 (await onDevice.availability(), await speech.availability())
             }.value
+            guard generation == started else { return }
             switch cleaner {
             case .ready, .unavailable(.failed), .unavailable(.busy): onDeviceState = "ready"
             case .unavailable(.appleIntelligenceOff): onDeviceState = "off"
@@ -62,14 +72,27 @@
             }
         }
 
-        /// `<absolute movie path> [<absolute timeline path>]`.
+        /// `<absolute movie path> [<absolute timeline path>]`. Paths may hold spaces (every recording's name does, and
+        /// timelines live under "Application Support"): the timeline starts at the first " /" (final review of #51).
+        static func paths(_ arguments: String) -> (movie: String, timeline: String?)? {
+            let line = arguments.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("/") else { return nil }
+            guard let split = line.range(of: " /") else { return (line, nil) }
+            let movie = String(line[..<split.lowerBound]).trimmingCharacters(in: .whitespaces)
+            let timeline = String(line[line.index(after: split.lowerBound)...]).trimmingCharacters(in: .whitespaces)
+            return (movie, timeline)
+        }
+
         func prepare(_ arguments: String) -> String {
-            let parts = arguments.split(separator: " ").map(String.init)
-            guard let moviePath = parts.first, moviePath.hasPrefix("/") else { return "error: movie path" }
-            let movie = URL(fileURLWithPath: moviePath)
-            let timeline = parts.dropFirst().first.flatMap { path -> TimelineFile? in
-                guard let data = FileManager.default.contents(atPath: path) else { return nil }
-                return try? TimelineReader.read(data)
+            guard let paths = Self.paths(arguments), FileManager.default.fileExists(atPath: paths.movie) else {
+                return "error: movie path"
+            }
+            let movie = URL(fileURLWithPath: paths.movie)
+            var timeline: TimelineFile?
+            if let path = paths.timeline {
+                guard let data = FileManager.default.contents(atPath: path), let file = try? TimelineReader.read(data)
+                else { return "error: timeline" }
+                timeline = file
             }
             running?.cancel()
             result = nil
