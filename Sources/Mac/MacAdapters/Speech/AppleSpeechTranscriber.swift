@@ -167,11 +167,13 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
                 if timedOut.isSet { throw SpeechFailure.failed("timeout") }
                 if Task.isCancelled { throw SpeechFailure.cancelled }
                 if readFailed.isSet { throw SpeechFailure.failed("recognition") }
-                if let last {
-                    try await analyzer.finalizeAndFinish(through: last)
-                } else {
+                guard let last else {
+                    // No audio reached the analyzer: an empty transcript, not a failure (claude-review of #48).
+                    collector.cancel()
                     await analyzer.cancelAndFinishNow()
+                    return []
                 }
+                try await analyzer.finalizeAndFinish(through: last)
                 let runs = try await collector.value
                 if timedOut.isSet { throw SpeechFailure.failed("timeout") }
                 return runs
