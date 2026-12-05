@@ -39,6 +39,25 @@ import Testing
         #expect(ExportBudget.gifBytes(size: Size2D(width: .infinity, height: 10), frames: 3) == 100_000_000)
     }
 
+    @Test func aGIFWithANegativeSideCountsNothing() {
+        #expect(ExportBudget.gifBytes(size: Size2D(width: -480, height: -270), frames: 30) == 100_000_000)
+        #expect(ExportBudget.gifBytes(size: Size2D(width: 480, height: -270), frames: 30) == 100_000_000)
+    }
+
+    @Test func aHugeDurationGetsAYearAtMost() {
+        #expect(ExportBudget.deadline(outputDuration: 1e300) == ExportBudget.maximumDeadline)
+        #expect(ExportBudget.maximumDeadline == 365 * 86_400)
+    }
+
+    @Test func aSourceUnderTwoPixelsIsNeverExceeded() {
+        #expect(
+            ExportBudget.previewSize(viewPixels: Size2D(width: 500, height: 500), source: Size2D(width: 1, height: 1))
+                == Size2D(width: 1, height: 1))
+        let thin = ExportBudget.previewSize(
+            viewPixels: Size2D(width: 500, height: 500), source: Size2D(width: 1, height: 1000))
+        #expect(thin.width <= 1 && thin.height <= 1000)
+    }
+
     @Test func spaceIsEnoughFromTheEstimateUpAndUnknownSpaceDoesNotBlock() {
         #expect(ExportBudget.hasSpace(needed: 600, free: 600))
         #expect(!ExportBudget.hasSpace(needed: 600, free: 599))
@@ -88,7 +107,7 @@ import Testing
         #expect(small.width <= 333)
     }
 
-    @Test func theAspectIsKeptWithinOnePixelPerSide() {
+    @Test func theAspectIsKeptWithinTwoPixelsPerSide() {
         let source = Size2D(width: 2560, height: 1440)
         for width in stride(from: 100.0, through: 2600, by: 37) {
             let size = ExportBudget.previewSize(viewPixels: Size2D(width: width, height: 5000), source: source)
