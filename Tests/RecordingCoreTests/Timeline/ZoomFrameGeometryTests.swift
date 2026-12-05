@@ -27,7 +27,16 @@ import Testing
     }
 
     @Test func focusIsClamped() {
-        #expect(ZoomFrameGeometry.focus(center: Point2D(x: -5, y: 2000), area: area) == Point2D(x: 0, y: 900))
+        #expect(ZoomFrameGeometry.focus(center: Point2D(x: -5, y: 2000), area: area) == Point2D(x: 720, y: 450))
+    }
+
+    /// Final review of #47, M1: a 2× view's centre stays where the view fits.
+    @Test func focusIsClampedToTheCentresTheViewCanHave() {
+        #expect(
+            ZoomFrameGeometry.focus(center: Point2D(x: -5, y: 2000), area: area, scale: 2)
+                == Point2D(x: 360, y: 675))
+        #expect(
+            ZoomFrameGeometry.focus(center: Point2D(x: 500, y: 300), area: area, scale: 2) == Point2D(x: 500, y: 300))
     }
 
     @Test func aspectFitCentres() {

@@ -84,3 +84,22 @@ import Testing
         gate.open()
     }
 }
+
+/// claude-review on #47: a caption's text is committed by id, even once another block is selected.
+@MainActor @Suite struct TimelineSessionCommitByIDTests {
+    @Test func textIsCommittedToTheCaptionItWasTypedFor() async throws {
+        let fixture = try TimelineFixture()
+        let session = try #require(await fixture.open(try fixture.recording()))
+        #expect(await eventually { !session.isPreparing })
+        session.addCaption(at: 10)
+        let first = try #require(session.selectedCaption?.id)
+        session.commitCaptionText("First", for: first)
+        session.addCaption(at: 20)
+        let second = try #require(session.selectedCaption?.id)
+        session.commitCaptionText("Second", for: second)
+        session.select(.caption(first))
+        session.commitCaptionText("Typed", for: second)
+        #expect(session.document.captions.first { $0.id == second }?.text == "Typed")
+        #expect(session.document.captions.first { $0.id == first }?.text == "First")
+    }
+}

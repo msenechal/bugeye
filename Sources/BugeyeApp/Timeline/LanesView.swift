@@ -17,6 +17,8 @@ final class LanesView: NSView {
 
     let session: TimelineSession
     let filmstrip: FilmstripLoader
+    /// Runs before any click changes the selection: commits the caption field (claude-review on #47).
+    var willInteract: @MainActor () -> Void = {}
     private(set) var layout: TimelineLayout
     private var drag: Drag?
 
@@ -156,8 +158,14 @@ final class LanesView: NSView {
         for t in layout.filmstripTimes() {
             let x = viewX(t)
             guard let image = filmstrip.frame(at: t) else { continue }
-            let frame = NSRect(x: x, y: rect.minY, width: spacing, height: rect.height)
-            NSImage(cgImage: image, size: .zero).draw(in: frame)
+            // Aspect fit in the 80 pt cell (final review of #47, M7).
+            let cell = NSRect(x: x, y: rect.minY, width: spacing, height: rect.height)
+            let fit = ZoomFrameGeometry.aspectFit(
+                Size2D(width: Double(image.width), height: Double(image.height)),
+                in: Rect2D(
+                    x: Double(cell.minX), y: Double(cell.minY), width: Double(cell.width), height: Double(cell.height)))
+            NSImage(cgImage: image, size: .zero).draw(
+                in: NSRect(x: fit.origin.x, y: fit.origin.y, width: fit.size.width, height: fit.size.height))
         }
         NSGraphicsContext.restoreGraphicsState()
     }
@@ -202,7 +210,8 @@ final class LanesView: NSView {
     }
 
     private func drawOutsideTrim() {
-        let top = laneRect(.video).minY
+        // Every lane, the ruler included (§5.2; final review of #47, M6).
+        let top = laneRect(.ruler).minY
         let bottom = laneRect(.captions).maxY
         let left = CGFloat(TimelineWindowLayout.labelColumnWidth)
         NSColor.black.withAlphaComponent(0.5).setFill()
@@ -249,6 +258,7 @@ final class LanesView: NSView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard let lane = lane(at: point) else { return }
+        willInteract()
         let t = layout.time(at: laneX(point))
         switch lane {
         case .ruler:

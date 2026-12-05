@@ -45,7 +45,12 @@ public final class TimelineDelivery {
     /// Even the temp folder refused the file: the window shows `Couldn't export` / `description`.
     public struct Failure: Error, Hashable, Sendable {
         public let description: String
-        public init(description: String) { self.description = description }
+        /// The task was cancelled while the file was being moved: nothing was delivered and no alert is due.
+        public let isCancelled: Bool
+        public init(description: String, isCancelled: Bool = false) {
+            self.description = description
+            self.isCancelled = isCancelled
+        }
     }
 
     private let ports: Ports
@@ -84,6 +89,16 @@ public final class TimelineDelivery {
         case .success(let value): destination = value
         case .failure(let failure): throw failure
         }
+        // A cancel that landed during the move delivers nothing (§5.5, §5.9; claude-review on #44).
+        if Task.isCancelled {
+            let placedURL = destination.url
+            let sidecar = output.sidecar
+            await Task.detached {
+                try? FileManager.default.removeItem(at: placedURL)
+                if let sidecar { try? FileManager.default.removeItem(at: sidecar) }
+            }.value
+            throw Failure(description: "", isCancelled: true)
+        }
 
         if destination.folderFailed {
             ports.notifier.post(
@@ -93,10 +108,7 @@ public final class TimelineDelivery {
         }
         if let sidecar = output.sidecar {
             let target = destination.url.deletingPathExtension().appendingPathExtension("srt")
-            let moved = await Task.detached { () -> Bool in
-                try? FileManager.default.removeItem(at: target)
-                return (try? FileManager.default.moveItem(at: sidecar, to: target)) != nil
-            }.value
+            let moved = await Task.detached { Self.placeSidecar(sidecar, at: target) }.value
             if !moved { ports.log("subtitles not kept") }
         }
         if settings.copyToClipboard {
@@ -127,5 +139,22 @@ public final class TimelineDelivery {
         ports.bus.publish(
             CaptureEvent(change: .created, item: item, preview: output.preview, origin: TimelineModule.origin))
         return item
+    }
+
+    /// Puts the `.srt` at `target`, replacing a stale file of that name (L6) in one step, so a failed move leaves the
+    /// old file (claude-review on #47): `rename(2)` on the same volume; across volumes a copy to a temp name beside
+    /// the target, then `rename(2)`.
+    nonisolated static func placeSidecar(_ sidecar: URL, at target: URL) -> Bool {
+        if rename(sidecar.path, target.path) == 0 { return true }
+        guard errno == EXDEV else { return false }
+        let temp = target.deletingLastPathComponent().appendingPathComponent("." + target.lastPathComponent + ".tmp")
+        try? FileManager.default.removeItem(at: temp)
+        guard (try? FileManager.default.copyItem(at: sidecar, to: temp)) != nil else { return false }
+        guard rename(temp.path, target.path) == 0 else {
+            try? FileManager.default.removeItem(at: temp)
+            return false
+        }
+        try? FileManager.default.removeItem(at: sidecar)
+        return true
     }
 }

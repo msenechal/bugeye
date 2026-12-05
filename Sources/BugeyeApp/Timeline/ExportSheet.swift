@@ -133,7 +133,8 @@ final class GifExportPanelController: GifExportPanel {
 
     func close() { panel.orderOut(nil) }
 
-    private func cancelled() {
+    /// The panel's Cancel.
+    func cancelled() {
         panel.orderOut(nil)
         cancel()
     }

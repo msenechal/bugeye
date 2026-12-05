@@ -243,6 +243,11 @@ public final class TimelineSession {
         perform { TimelineEditor.setCaptionText($0, id: cue.id, text) }
     }
 
+    /// The field's text for the caption it was typed for, whatever is selected now (claude-review on #47).
+    public func commitCaptionText(_ text: String, for id: UUID) {
+        perform { TimelineEditor.setCaptionText($0, id: id, text) }
+    }
+
     public func addZoomAtPlayhead() { addZoom(at: playhead) }
 
     /// Selects the new segment; nil from the engine → a beep, nothing else.
@@ -748,6 +753,7 @@ struct TimelineExportJob: Sendable {
             log("delivered \(item.fileURL.lastPathComponent)")
             return .delivered(item)
         } catch {
+            if error.isCancelled { return .cancelled }
             log("export failed: delivery")
             return .failed(error.description)
         }

@@ -23,7 +23,24 @@ final class TimelineChromeModel {
     /// Set by Add Caption: the field takes focus.
     var focusCaptionField = 0
 
+    /// The caption field's text, kept as it is typed, so any click elsewhere commits it first (claude-review on #47).
+    @ObservationIgnored var draft: (id: UUID, text: String, original: String)?
     @ObservationIgnored weak var session: TimelineSession?
+
+    /// Add Caption; the field takes focus only when a caption was added (final review of #47, M5).
+    func addCaptionAndFocus() {
+        commitDraft()
+        let before = session?.selectedCaption?.id
+        session?.addCaptionAtPlayhead()
+        if let added = session?.selectedCaption?.id, added != before { focusCaptionField += 1 }
+    }
+
+    /// Commits the caption field's text to the caption it was typed for, before the selection changes.
+    func commitDraft() {
+        guard let current = draft, current.text != current.original else { return }
+        draft?.original = current.text
+        session?.commitCaptionText(current.text, for: current.id)
+    }
     @ObservationIgnored var onExport: (@MainActor () -> Void)?
 
     func refresh(from session: TimelineSession) {
@@ -62,12 +79,9 @@ struct TimelineTransportBar: View {
             Button(TimelineStrings.addZoom) { model.session?.addZoomAtPlayhead() }
                 .buttonStyle(NightButtonStyle())
                 .help(TimelineStrings.addZoomTooltip)
-            Button(TimelineStrings.addCaption) {
-                model.session?.addCaptionAtPlayhead()
-                model.focusCaptionField += 1
-            }
-            .buttonStyle(NightButtonStyle())
-            .help(TimelineStrings.addCaptionTooltip)
+            Button(TimelineStrings.addCaption) { model.addCaptionAndFocus() }
+                .buttonStyle(NightButtonStyle())
+                .help(TimelineStrings.addCaptionTooltip)
             Menu {
                 Button(TimelineStrings.replanZoom) { model.session?.replanZoom() }.disabled(!model.canReplanZoom)
                 Button(TimelineStrings.removeAllZooms) { model.session?.removeAllZooms() }
@@ -97,7 +111,6 @@ struct TimelineTransportBar: View {
 struct TimelineInspectorView: View {
     @Bindable var model: TimelineChromeModel
     @State private var draft = ""
-    @State private var editingID: UUID?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -158,9 +171,19 @@ struct TimelineInspectorView: View {
                         let single = value.replacingOccurrences(of: "\n", with: " ")
                         let limited = String(single.prefix(CaptionCue.maxCharacters))
                         if limited != value { draft = limited }
+                        model.draft?.text = limited
                     }
                     .onAppear { load(id: id, text: text) }
-                    .onChange(of: id) { _, newID in load(id: newID, text: text) }
+                    .onDisappear { commit() }
+                    .onChange(of: id) { _, newID in
+                        commit()
+                        load(id: newID, text: text)
+                    }
+                    .onChange(of: text) { _, newText in
+                        // Undo, redo or a caption result changed it: show it unless you are typing (final review
+                        // of #47, I5).
+                        if !fieldFocused { load(id: id, text: newText) }
+                    }
                 Text(TimelineStrings.captionCounter(draft.count))
                     .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
                 Text(range).font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
@@ -170,13 +193,12 @@ struct TimelineInspectorView: View {
     }
 
     private func load(id: UUID, text: String) {
-        editingID = id
         draft = text
+        model.draft = (id, text, text)
     }
 
-    /// Return, or the field ending editing (§5.4): only for the caption it was loaded for.
+    /// Return, the field ending editing, or another caption selected (§5.4): for the caption it was typed for.
     private func commit() {
-        guard case .caption(let id, let text, _) = model.inspector, id == editingID, draft != text else { return }
-        model.session?.commitCaptionText(draft)
+        model.commitDraft()
     }
 }
