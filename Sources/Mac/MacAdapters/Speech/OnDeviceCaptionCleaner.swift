@@ -100,7 +100,7 @@ public struct OnDeviceCaptionCleaner: CaptionCleaning {
                 (continuation: CheckedContinuation<Result<[CaptionSpan], CleanupFailure>, Never>) in
                 once.set(continuation)
                 Task { once.resume(await work.value) }
-                Task {
+                once.timer = Task {
                     try? await Task.sleep(for: timeout)
                     once.resume(.failure(.failed))
                 }
@@ -109,6 +109,7 @@ public struct OnDeviceCaptionCleaner: CaptionCleaning {
             once.resume(.failure(.cancelled))
         }
         work.cancel()
+        once.timer?.cancel()
         return outcome
     }
 
@@ -120,6 +121,13 @@ public struct OnDeviceCaptionCleaner: CaptionCleaning {
             var done = false
         }
         private let state = OSAllocatedUnfairLock(initialState: State())
+        private let timerTask = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
+
+        /// The timeout's task, cancelled once the race is decided (claude-review of #48).
+        var timer: Task<Void, Never>? {
+            get { timerTask.withLock { $0 } }
+            set { timerTask.withLock { $0 = newValue } }
+        }
 
         func set(_ continuation: CheckedContinuation<Result<[CaptionSpan], CleanupFailure>, Never>) {
             let early: Result<[CaptionSpan], CleanupFailure>? = state.withLock { state in
