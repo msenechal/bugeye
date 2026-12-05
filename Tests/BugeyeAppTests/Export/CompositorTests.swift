@@ -83,6 +83,15 @@ import Testing
         #expect(!FrameCompositor.compose(source: nil, list: DisplayList(size: .zero, commands: []), into: yuv))
     }
 
+    /// The last frame is reused only at or past the video track's end, never for a frame missing mid-video
+    /// (claude-review on #42).
+    @Test func theLastFrameIsReusedOnlyPastTheVideosEnd() {
+        #expect(FrameCompositor.mayReuseLastFrame(at: 3.0, videoEnd: 3.0))
+        #expect(FrameCompositor.mayReuseLastFrame(at: 3.004, videoEnd: 3.0))
+        #expect(!FrameCompositor.mayReuseLastFrame(at: 1.5, videoEnd: 3.0))
+        #expect(!FrameCompositor.mayReuseLastFrame(at: 2.9, videoEnd: 3.0))
+    }
+
     @Test func theFrameDurationComesFromTheNominalRate() {
         #expect(CompositionBuilder.frameTimescale(30) == 30)
         #expect(CompositionBuilder.frameTimescale(59.94) == 60)

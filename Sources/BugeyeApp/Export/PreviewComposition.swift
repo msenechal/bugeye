@@ -22,7 +22,8 @@ enum PreviewComposition {
     }
 
     /// Replaces the item's video composition (same item, playhead and rate kept). When a newer `update` of the same
-    /// item has started meanwhile, this one changes nothing.
+    /// item has started meanwhile, this one changes nothing and returns without an error: the newer call owns the
+    /// item's composition, and its caller sees its result, error included (claude-review on #42).
     static func update(_ item: AVPlayerItem, composer: any FrameComposing) async throws(ExportError) {
         let key = ObjectIdentifier(item)
         updates += 1
