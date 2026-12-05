@@ -92,49 +92,58 @@ enum SyntheticMovie {
         }
         writer.startSession(atSourceTime: .zero)
 
-        let frames = max(1, Int((duration * Double(fps)).rounded()))
-        let chunks = audio == nil ? 0 : Int((duration * Double(sampleRate) / Double(audioChunk)).rounded(.up))
-        var frame = 0
-        var chunk = 0
-        var lastProgress = ContinuousClock.now
-        // Earliest first, but whichever input is ready when the earlier one isn't: the writer can hold one input
-        // until the other catches up past the encoder's lookahead (macos run 47529057962).
-        while frame < frames || chunk < chunks {
-            guard writer.status == .writing else {
-                throw Failure(writer.error?.localizedDescription ?? "the writer stopped")
-            }
-            let videoTime = frame < frames ? Double(frame) / Double(fps) : .infinity
-            let audioTime = chunk < chunks ? Double(chunk * audioChunk) / Double(sampleRate) : .infinity
-            let videoReady = frame < frames && video.isReadyForMoreMediaData
-            let audioReady = chunk < chunks && (audio?.input.isReadyForMoreMediaData ?? false)
-            if videoReady && (videoTime <= audioTime || !audioReady) {
-                guard let pool = adaptor.pixelBufferPool else { throw Failure("no pixel buffer pool") }
-                var buffer: CVPixelBuffer?
-                guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer) == kCVReturnSuccess,
-                    let buffer
-                else { throw Failure("no pixel buffer") }
-                guard draw(content, frame: frame, into: buffer) else { throw Failure("couldn't draw frame \(frame)") }
-                guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: Int32(fps)))
-                else { throw Failure(writer.error?.localizedDescription ?? "frame \(frame) refused") }
-                frame += 1
-                // An input with nothing left is finished at once, or the writer holds the other one for it
-                // (macos run 47529540880: video stalled at frame 83 of 90 after the last audio chunk).
-                if frame == frames { video.markAsFinished() }
-                lastProgress = ContinuousClock.now
-            } else if audioReady, let audio {
-                let sample = try toneSample(chunk: chunk, format: audio.format)
-                guard audio.input.append(sample) else {
-                    throw Failure(writer.error?.localizedDescription ?? "audio \(chunk) refused")
+        do {
+            let frames = max(1, Int((duration * Double(fps)).rounded()))
+            let chunks = audio == nil ? 0 : Int((duration * Double(sampleRate) / Double(audioChunk)).rounded(.up))
+            var frame = 0
+            var chunk = 0
+            var lastProgress = ContinuousClock.now
+            // Earliest first, but whichever input is ready when the earlier one isn't: the writer can hold one input
+            // until the other catches up past the encoder's lookahead (macos run 47529057962).
+            while frame < frames || chunk < chunks {
+                guard writer.status == .writing else {
+                    throw Failure(writer.error?.localizedDescription ?? "the writer stopped")
                 }
-                chunk += 1
-                if chunk == chunks { audio.input.markAsFinished() }
-                lastProgress = ContinuousClock.now
-            } else {
-                guard ContinuousClock.now - lastProgress < .seconds(10) else {
-                    throw Failure("no input was ready within 10 s (frame \(frame), audio \(chunk))")
+                let videoTime = frame < frames ? Double(frame) / Double(fps) : .infinity
+                let audioTime = chunk < chunks ? Double(chunk * audioChunk) / Double(sampleRate) : .infinity
+                let videoReady = frame < frames && video.isReadyForMoreMediaData
+                let audioReady = chunk < chunks && (audio?.input.isReadyForMoreMediaData ?? false)
+                if videoReady && (videoTime <= audioTime || !audioReady) {
+                    guard let pool = adaptor.pixelBufferPool else { throw Failure("no pixel buffer pool") }
+                    var buffer: CVPixelBuffer?
+                    guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer) == kCVReturnSuccess,
+                        let buffer
+                    else { throw Failure("no pixel buffer") }
+                    guard draw(content, frame: frame, into: buffer) else {
+                        throw Failure("couldn't draw frame \(frame)")
+                    }
+                    guard
+                        adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: Int32(fps)))
+                    else { throw Failure(writer.error?.localizedDescription ?? "frame \(frame) refused") }
+                    frame += 1
+                    // An input with nothing left is finished at once, or the writer holds the other one for it
+                    // (macos run 47529540880: video stalled at frame 83 of 90 after the last audio chunk).
+                    if frame == frames { video.markAsFinished() }
+                    lastProgress = ContinuousClock.now
+                } else if audioReady, let audio {
+                    let sample = try toneSample(chunk: chunk, format: audio.format)
+                    guard audio.input.append(sample) else {
+                        throw Failure(writer.error?.localizedDescription ?? "audio \(chunk) refused")
+                    }
+                    chunk += 1
+                    if chunk == chunks { audio.input.markAsFinished() }
+                    lastProgress = ContinuousClock.now
+                } else {
+                    guard ContinuousClock.now - lastProgress < .seconds(10) else {
+                        throw Failure("no input was ready within 10 s (frame \(frame), audio \(chunk))")
+                    }
+                    try await Task.sleep(for: .milliseconds(2))
                 }
-                try await Task.sleep(for: .milliseconds(2))
             }
+        } catch {
+            // One thread uses the writer, so nothing is inside it now (Wave 1's converter lesson).
+            writer.cancelWriting()
+            throw error
         }
         await writer.finishWriting()
         guard writer.status == .completed else {

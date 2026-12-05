@@ -56,6 +56,8 @@ struct MediaExporter: MediaExporting {
                 }
             }
             await afterRender?()
+            // A cancel during the preview frame or the GIF's finalize still cancels (PR #49 final review I1).
+            try Task.checkCancellation()
             reporter.report(1)
             ExportLog.done(elapsed: ContinuousClock.now - started, outputSeconds: output.duration)
             return output

@@ -15,7 +15,9 @@ Trust this file and `git log` over memory.
 | final review | done | 9123a23 | fresh review: 0 Critical, 0 Important, 6 Minor; claude-review's second pass: 3 Minor (overlapping). Fixed M2 (deadline capped at a year), M3 (sub-2 px source kept), M4 (negative GIF side), M5 (test name), docs (test count 16); the three new tests failed first (compile on `maximumDeadline`, then values) |
 
 | 3–6 | done | 9d96f4f | PR 2 (#42). Not compiled here; manual macos runs 47527670303 (red: a test missed `import RecordingCore`), 47528010853 (green: every Export test ran, the H.264-gated ones included) |
+| PR 2 review | done | 63df2e6 | fresh final review: 0 Critical, 1 Important, 8 Minor. I1's test (`theTailPastTheLastVideoFrameStillDraws`) passed before the fix on run 47530994536, see ruling |
 | 7–9 | done | feat/wave2-export-exporter | PR 3. Manual macos runs: 47528645279 and 47528825941 (red: `any Clock<Duration>` not opened), 47529057962 and 47529540880 (red: `SyntheticMovie` with a tone stalled the writer; everything else green, HEVC included), 47530011571 (green) |
+| PR 3 review | done | (this commit) | fresh final review: 0 Critical, 1 Important, 6 Minor. I1's test (`aCancelAfterRenderingStillCancelsAndRemovesTheOutput`) failed first on run 47531051034 (MP4 and GIF both returned output after a cancel) |
 
 ## Rulings
 
@@ -29,12 +31,26 @@ Plan rulings P1–P11 are in the plan. Every later deviation is recorded here as
 - Ruling (final review M3, claude-review): `previewSize` never exceeds a source side under 2 px (the 2 px floor yields to the source). (cost if wrong: none.)
 - Ruling (final review M6): `mp4Bytes` with a negative finite trim counts nothing and with a non-finite trim counts the whole source; kept, since the exporter normalises the edit first (P4). (cost if wrong: none.)
 
+- Ruling (PR #42 final review I1): a composition request without a source frame (the asset's tail when audio outlasts video) draws the last source frame again instead of failing; with none yet, it fails as before. Its test passed before the fix on the hosted runner (AVFoundation didn't send such a request there), so it stays as a regression guard and the fallback as a cheap defence. (cost if wrong: low; one repeated frame at the end of a preview or export.)
+- Ruling (PR #42 final review M2): `preview frame <ms> ms` is logged for the preview's composition only (`ComposerInstruction.isPreview`), not for exports. (cost if wrong: none.)
+- Ruling (PR #42 final review M3): the frame duration is 1 ÷ the nominal rate rounded to whole frames per second (59.94 → 1/60), so the composition's frame grid has a whole timescale. (cost if wrong: low; a 29.97 fps source gets one composed frame in ~1000 at a slightly different time.)
+- Ruling (PR #42 final review M4): `FrameCompositor.compose` scales a list whose size differs from the buffer, instead of drawing it clipped; never the case when `renderSize == composer.outputSize`. (cost if wrong: none.)
+- Ruling (PR #42 final review M5): `FrameSourceImages.cgImage` returns nil when the BT.709 re-tag fails (the request fails) rather than drawing an untagged image. `colorSpace` stays computed (`CGColorSpace(name:)` returns a cached instance). (cost if wrong: low.)
+- Ruling (PR #42 final review M6): `SyntheticMovie` cancels its writer when an append fails. (cost if wrong: none.)
+- Ruling (PR #42 final review M1): `PreviewComposition.update`'s newest-wins rule has no test: the start order of two concurrent calls can't be fixed from a test without a builder seam. (cost if wrong: low; an older composition could stick until the next edit.)
 - Ruling: the deadline is a `Clock` extension member (`exportDeadline(after:)`) rather than a generic static function: the macOS toolchain refused to open `any Clock<Duration>` into a generic or `some Clock<Duration>` parameter at that call site (it compiled on Linux). (cost if wrong: none.)
 - Ruling: `SyntheticMovie` feeds whichever input is ready (earliest first when both are) and finishes each input as soon as it runs out; strict time order with a bounded wait stalled the writer on the encoder's lookahead and on an unfinished audio input. Test support only. (cost if wrong: none.)
 - Ruling: an `.srt` that can't be written fails the export with `encoderFailed` (the contract has no closer case). (cost if wrong: low; the message says encoding failed for a disk error.)
 - Ruling: GIF frames are taken from `AVAssetImageGenerator.images(for:)` in request order; a sequence that ends early repeats the last decoded frame for the remaining times (plan P9). (cost if wrong: low.)
 - Ruling: progress tops out at 0.98 while AVFoundation or the GIF loop works and goes to 1 when the output is ready, so the bar doesn't sit at 100 % during the preview frame. (cost if wrong: none.)
 - Ruling: the hosted `macos` runner encodes both H.264 and HEVC, so every `EncoderProbe`-gated test runs in CI, none reports `Not run`. (cost if wrong: none; the probe still gates if an image lacks a codec.)
+- Ruling (PR #49 final review I1): the export checks for cancellation after rendering (after the preview frame and the GIF's finalize), so a late cancel throws `cancelled` and removes the output (contracts §4.5). A test seam `afterRender` runs at that point. (cost if wrong: none.)
+- Ruling (PR #49 final review M1): `map`'s precedence is tested inside a cancelled task (deadline still wins, anything else is cancelled). (cost if wrong: none.)
+- Ruling (PR #49 final review M2): the deadline test covers the watchdog path before anything is written; a timeout mid-export removes files through the same `removeNew` path as cancellation, which `cancellingMidExportLeavesAnEmptyFolder…` covers. No clock with a blocking sleep was added. (cost if wrong: low.)
+- Ruling (PR #49 final review M3): `timedOut` is thrown only after the work has unwound, so partial files are removed safely; an AVFoundation call that ignores cancellation delays it. Safe clean-up beats a prompt error. (cost if wrong: low; a hung encoder shows progress stuck until it returns.)
+- Ruling (PR #49 final review M4): GIF results are paired with times by order (`images(for:)` yields in request order); not checked against `requestedTime`. (cost if wrong: low; a misordered frame in a GIF.)
+- Ruling (PR #49 final review M5): sizes come from `naturalSize` and ignore `preferredTransform`, as Wave 1 recordings are never rotated (P11). (cost if wrong: low; a rotated imported movie would export stretched.)
+- Ruling (PR #49 final review M6): the grey round trip runs through the preview's composition (`aMidGreyFrameRoundTripsWithinTwoLevels`, the same compositor and composition the MP4 export uses); no MP4 copy of it. (cost if wrong: low.)
 
 ## Speed bars (X6)
 

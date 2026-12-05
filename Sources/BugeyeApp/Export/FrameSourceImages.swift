@@ -21,12 +21,13 @@ enum FrameSourceImages {
 
     static let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
 
-    /// The buffer as an image tagged BT.709 (`VTCreateCGImageFromCVPixelBuffer`); nil when VideoToolbox refuses it.
+    /// The buffer as an image tagged BT.709 (`VTCreateCGImageFromCVPixelBuffer`); nil when VideoToolbox refuses it
+    /// or the image can't be re-tagged (an untagged image would bring back the conversion X3 forbids).
     static func cgImage(_ buffer: CVPixelBuffer) -> CGImage? {
         var image: CGImage?
         let status = VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &image)
         guard status == noErr, let image else { return nil }
-        return image.copy(colorSpace: colorSpace) ?? image
+        return image.copy(colorSpace: colorSpace)
     }
 
     /// Runs `body` with a `CGContext` over the buffer's locked bytes (premultiplied first, 32-bit little endian,
