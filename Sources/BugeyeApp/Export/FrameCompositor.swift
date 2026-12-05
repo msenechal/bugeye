@@ -32,8 +32,8 @@ final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     /// finished as cancelled.
     private let generation = Mutex(0)
     private let composed = Mutex(0)
-    /// The last source frame drawn: a composition frame past the video's last frame (audio a few milliseconds
-    /// longer, PR #42 final review I1) draws it again instead of failing the request.
+    /// The last source frame drawn: a composition frame past the video's end (audio a few milliseconds longer,
+    /// PR #42 final review I1) draws it again instead of failing the request.
     private let lastSource = Mutex<CGImage?>(nil)
 
     var sourcePixelBufferAttributes: [String: any Sendable]? { FrameSourceImages.bgraAttributes }
@@ -78,7 +78,9 @@ final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
             guard let decoded = FrameSourceImages.cgImage(source) else { throw Failure.drawFailed }
             image = decoded
             lastSource.withLock { $0 = decoded }
-        } else if let last = lastSource.withLock({ $0 }) {
+        } else if Self.mayReuseLastFrame(at: request.compositionTime.seconds, videoEnd: instruction.videoEnd),
+            let last = lastSource.withLock({ $0 })
+        {
             image = last
         } else {
             throw Failure.noSourceFrame
@@ -94,6 +96,12 @@ final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
             }
             ExportLog.previewFrame(number: count, elapsed: ContinuousClock.now - start)
         }
+    }
+
+    /// A request without a source frame may redraw the last one only at or past the video track's end (audio a few
+    /// milliseconds longer); a frame missing mid-video fails the request (claude-review on #42).
+    static func mayReuseLastFrame(at t: Double, videoEnd: Double) -> Bool {
+        t >= videoEnd
     }
 
     /// The per-frame work (plan P10): clears `buffer` to black and draws `list` into it, with `source` registered
