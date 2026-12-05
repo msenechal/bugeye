@@ -1,0 +1,20 @@
+[
+  {
+    "end" : 4.2,
+    "focusX" : 360,
+    "focusY" : 225,
+    "followsPointer" : true,
+    "isAutomatic" : true,
+    "scale" : 2,
+    "start" : 1
+  },
+  {
+    "end" : 5.7,
+    "focusX" : 1080,
+    "focusY" : 675,
+    "followsPointer" : false,
+    "isAutomatic" : true,
+    "scale" : 2,
+    "start" : 4.2
+  }
+]

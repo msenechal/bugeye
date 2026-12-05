@@ -1,0 +1,91 @@
+{
+  "commands" : [
+    {
+      "pushGroup" : {
+        "_0" : {
+          "bounds" : {
+            "origin" : {
+              "x" : 0,
+              "y" : 0
+            },
+            "size" : {
+              "height" : 1440,
+              "width" : 2560
+            }
+          },
+          "isolated" : false,
+          "opacity" : 1
+        }
+      }
+    },
+    {
+      "clip" : {
+        "_0" : {
+          "elements" : [
+            {
+              "move" : {
+                "to" : {
+                  "x" : 0,
+                  "y" : 0
+                }
+              }
+            },
+            {
+              "line" : {
+                "to" : {
+                  "x" : 2560,
+                  "y" : 0
+                }
+              }
+            },
+            {
+              "line" : {
+                "to" : {
+                  "x" : 2560,
+                  "y" : 1440
+                }
+              }
+            },
+            {
+              "line" : {
+                "to" : {
+                  "x" : 0,
+                  "y" : 1440
+                }
+              }
+            },
+            {
+              "close" : {
+
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "image" : {
+        "imageID" : "frame",
+        "rect" : {
+          "origin" : {
+            "x" : -0,
+            "y" : -0
+          },
+          "size" : {
+            "height" : 1440,
+            "width" : 2560
+          }
+        }
+      }
+    },
+    {
+      "popGroup" : {
+
+      }
+    }
+  ],
+  "size" : {
+    "height" : 1440,
+    "width" : 2560
+  }
+}
