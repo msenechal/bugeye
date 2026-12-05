@@ -32,6 +32,9 @@ final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     /// finished as cancelled.
     private let generation = Mutex(0)
     private let composed = Mutex(0)
+    /// The last source frame drawn: a composition frame past the video's last frame (audio a few milliseconds
+    /// longer, PR #42 final review I1) draws it again instead of failing the request.
+    private let lastSource = Mutex<CGImage?>(nil)
 
     var sourcePixelBufferAttributes: [String: any Sendable]? { FrameSourceImages.bgraAttributes }
 
@@ -68,21 +71,29 @@ final class FrameCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     /// Draws and finishes one request; throws (without finishing) when anything is missing.
     private func render(_ request: AVAsynchronousVideoCompositionRequest, instruction: ComposerInstruction?) throws {
         guard let instruction else { throw Failure.noInstruction }
-        guard let source = request.sourceFrame(byTrackID: instruction.sourceTrackID) else {
-            throw Failure.noSourceFrame
-        }
         guard let output = request.renderContext.newPixelBuffer() else { throw Failure.noOutputBuffer }
         let start = ContinuousClock.now
+        let image: CGImage
+        if let source = request.sourceFrame(byTrackID: instruction.sourceTrackID) {
+            guard let decoded = FrameSourceImages.cgImage(source) else { throw Failure.drawFailed }
+            image = decoded
+            lastSource.withLock { $0 = decoded }
+        } else if let last = lastSource.withLock({ $0 }) {
+            image = last
+        } else {
+            throw Failure.noSourceFrame
+        }
         // Composition time is source time: the trim is the export session's time range, not a composition edit.
         let list = instruction.composer.displayList(at: request.compositionTime.seconds)
-        guard let image = FrameSourceImages.cgImage(source), Self.compose(source: image, list: list, into: output)
-        else { throw Failure.drawFailed }
+        guard Self.compose(source: image, list: list, into: output) else { throw Failure.drawFailed }
         request.finish(withComposedVideoFrame: output)
-        let count = composed.withLock { count -> Int in
-            count += 1
-            return count
+        if instruction.isPreview {
+            let count = composed.withLock { count -> Int in
+                count += 1
+                return count
+            }
+            ExportLog.previewFrame(number: count, elapsed: ContinuousClock.now - start)
         }
-        ExportLog.previewFrame(number: count, elapsed: ContinuousClock.now - start)
     }
 
     /// The per-frame work (plan P10): clears `buffer` to black and draws `list` into it, with `source` registered

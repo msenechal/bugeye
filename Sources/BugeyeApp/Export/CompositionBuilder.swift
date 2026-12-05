@@ -9,7 +9,8 @@ enum CompositionBuilder {
     /// nominal frame rate (30 when unknown); render size `composer.outputSize`; BT.709 colour (X3). No video track,
     /// or an asset that can't be loaded → `sourceUnreadable`. Runs off the main actor.
     static func videoComposition(
-        asset: AVAsset, composer: any FrameComposing, observer: (@Sendable (FrameCompositor.Event) -> Void)? = nil
+        asset: AVAsset, composer: any FrameComposing, observer: (@Sendable (FrameCompositor.Event) -> Void)? = nil,
+        isPreview: Bool = false
     ) async throws(ExportError) -> AVVideoComposition {
         let track: AVAssetTrack
         let duration: CMTime
@@ -34,7 +35,7 @@ enum CompositionBuilder {
         composition.instructions = [
             ComposerInstruction(
                 timeRange: CMTimeRange(start: .zero, duration: duration), sourceTrackID: track.trackID,
-                composer: composer, observer: observer)
+                composer: composer, observer: observer, isPreview: isPreview)
         ]
         composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
         composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2

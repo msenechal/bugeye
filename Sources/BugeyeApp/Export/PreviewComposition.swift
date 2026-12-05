@@ -14,7 +14,8 @@ enum PreviewComposition {
     /// A player item for `source` whose frames are drawn by `composer` at `composer.outputSize`.
     static func playerItem(source: URL, composer: any FrameComposing) async throws(ExportError) -> AVPlayerItem {
         let asset = AVURLAsset(url: source)
-        let composition = try await CompositionBuilder.videoComposition(asset: asset, composer: composer)
+        let composition = try await CompositionBuilder.videoComposition(
+            asset: asset, composer: composer, isPreview: true)
         let item = AVPlayerItem(asset: asset)
         item.videoComposition = composition
         return item
@@ -30,7 +31,8 @@ enum PreviewComposition {
         defer {
             if latestUpdate[key] == mine { latestUpdate[key] = nil }
         }
-        let composition = try await CompositionBuilder.videoComposition(asset: item.asset, composer: composer)
+        let composition = try await CompositionBuilder.videoComposition(
+            asset: item.asset, composer: composer, isPreview: true)
         guard latestUpdate[key] == mine else { return }
         item.videoComposition = composition
     }

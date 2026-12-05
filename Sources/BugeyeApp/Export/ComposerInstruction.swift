@@ -17,16 +17,19 @@ final class ComposerInstruction: NSObject, AVVideoCompositionInstructionProtocol
     let composer: any FrameComposing
     /// Test seam (plan P6): told what happened to each request. Nil in the app.
     let observer: (@Sendable (FrameCompositor.Event) -> Void)?
+    /// The preview's composition: its frame times are logged (§5.5), an export's aren't.
+    let isPreview: Bool
 
     init(
         timeRange: CMTimeRange, sourceTrackID: CMPersistentTrackID, composer: any FrameComposing,
-        observer: (@Sendable (FrameCompositor.Event) -> Void)? = nil
+        observer: (@Sendable (FrameCompositor.Event) -> Void)? = nil, isPreview: Bool = false
     ) {
         self.timeRange = timeRange
         self.sourceTrackID = sourceTrackID
         self.requiredSourceTrackIDs = [NSNumber(value: sourceTrackID)]
         self.composer = composer
         self.observer = observer
+        self.isPreview = isPreview
         super.init()
     }
 }
