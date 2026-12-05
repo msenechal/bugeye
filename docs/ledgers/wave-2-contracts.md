@@ -63,6 +63,9 @@ Plan: `docs/plans/2026-12-05-wave-2-contracts-ci-speed.md`. Touches only contrac
 | 47558228432 / 47558230797 | this branch, `clean: true` (no cache) | 307 s | 143 s | build+tests 197, bundle 62, release symbols **17**, save 16 |
 | 47558784388 / 47558786469 | warm cache, no source change | 203 s | 77 s | restore 14 / 5, build 42, tests 76, bundle 11, symbols 16, save 17 / 14 |
 | 47559216378 / 47559218581 | warm cache, BugeyeCore interface change (probe) | 209 s (red, as meant) | red, as meant | build 70; `bugeyeCoreModuleLinks` failed on both: the change was compiled in |
+| 47560735617, 47561342384, 47561741486 / 47560737704, 47561344572, 47561743322 | **final configuration, warm** (3 runs) | 220, 218, 206 s (195, 188, 205 without the save PRs skip) | 89, 69, 78 s | median 218 s / 78 s, worst 220 s / 89 s |
+| 47561547420 / 47561547398 | final configuration, PR run, no cache yet (`main` has none) | 504 s | 130 s | build 234 s on a slow runner; `main`'s own runs this afternoon took 256–492 s (median ~430) |
+| 47560737247 | PR run, no cache | red | — | `AXPointReaderTests.aRealQueryReturnsWithinItsDeadline` took 2.15 s against its 2 s wall-clock bound (Recording's test, see the PR); the next run on the same code was green |
 | 47559608091 → 47560249772 | + SwiftPM user cache (experiment, reverted) | 390 cold → 181 warm | — | the user cache is 92 KB; the first `swift` call still spends ~21 s before building |
 
 - Ruling: release builds use their own scratch path, `.build/release-scratch` (`scripts/bundle.sh`,
