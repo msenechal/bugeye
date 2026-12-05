@@ -144,3 +144,19 @@ import Testing
         #expect(SpeechModelStatus(availability: .ready, download: .failed) == .installed)
     }
 }
+
+@MainActor @Suite struct CaptionsPaneDownloadReviewTests {
+    /// Final review of #41, M4: the first status after Download Now is the download's, not "Not downloaded yet".
+    @Test func downloadNowShowsDownloadingFirst() async {
+        let gate = FakeGate()
+        let speech = FakeSpeechTranscriber(
+            availability: .needsDownload, gate: gate, downloadingWhileHeld: .downloading(fraction: 0.42))
+        let pane = CaptionsPaneModel(store: InMemorySettingsStore(), speech: speech, onDevice: FakeCaptionCleaner())
+        let download = Task { await pane.downloadNow() }
+        while pane.speech == nil { await Task.yield() }
+        #expect(pane.speech == .downloading(percent: 42))
+        gate.open()
+        await download.value
+        #expect(pane.speech == .installed)
+    }
+}
