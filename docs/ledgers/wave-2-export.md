@@ -17,7 +17,7 @@ Trust this file and `git log` over memory.
 | 3–6 | done | 9d96f4f | PR 2 (#42). Not compiled here; manual macos runs 47527670303 (red: a test missed `import RecordingCore`), 47528010853 (green: every Export test ran, the H.264-gated ones included) |
 | PR 2 review | done | 63df2e6 | fresh final review: 0 Critical, 1 Important, 8 Minor. I1's test (`theTailPastTheLastVideoFrameStillDraws`) passed before the fix on run 47530994536, see ruling |
 | 7–9 | done | feat/wave2-export-exporter | PR 3. Manual macos runs: 47528645279 and 47528825941 (red: `any Clock<Duration>` not opened), 47529057962 and 47529540880 (red: `SyntheticMovie` with a tone stalled the writer; everything else green, HEVC included), 47530011571 (green) |
-| PR 3 review | done | (this commit) | fresh final review: 0 Critical, 1 Important, 6 Minor. I1's test (`aCancelAfterRenderingStillCancelsAndRemovesTheOutput`) failed first on run 47531051034 (MP4 and GIF both returned output after a cancel) |
+| PR 3 review | done | 701faf9 (fix in the merge commit) | fresh final review: 0 Critical, 1 Important, 6 Minor. I1's test (`aCancelAfterRenderingStillCancelsAndRemovesTheOutput`) failed first on run 47531051034 (MP4 and GIF both returned output after a cancel) |
 
 ## Rulings
 
