@@ -3,6 +3,7 @@ import BugeyeCore
 import CoreGraphics
 import CoreVideo
 import Foundation
+import ImageIO
 import MacAdapters
 import Testing
 
@@ -63,4 +64,18 @@ enum FrameSampling {
     /// Red clearly dominates: what a pure red composer looks like after an encode.
     static func isRed(_ p: RGBA8) -> Bool { p.red > 180 && p.green < 70 && p.blue < 70 }
     static func isGreen(_ p: RGBA8) -> Bool { p.green > 180 && p.red < 70 && p.blue < 70 }
+}
+
+extension FrameSampling {
+    /// The first frame of a GIF as sRGB RGBA8.
+    static func firstGifFrame(_ url: URL) throws -> PixelBuffer {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+            let pixels = PixelBufferImages.pixelBuffer(image)
+        else { throw Failure("couldn't read the GIF") }
+        return pixels
+    }
+
+    /// Red after a palette: red clearly above green and blue.
+    static func isRedish(_ p: RGBA8) -> Bool { Int(p.red) > Int(p.green) + 80 && Int(p.red) > Int(p.blue) + 80 }
 }

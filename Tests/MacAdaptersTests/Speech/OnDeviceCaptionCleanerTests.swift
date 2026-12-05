@@ -2,6 +2,7 @@ import BugeyeCore
 import BugeyeTestSupport
 import Foundation
 import FoundationModels
+import Synchronization
 import Testing
 
 @testable import MacAdapters
@@ -25,23 +26,48 @@ import Testing
     }
 
     /// Final review of #48, I5: a model call that ignores cancellation doesn't hold `clean` past the timeout.
-    @Test func theTimeoutHoldsAgainstAStuckCall() async {
-        let stuck = Task { () -> Result<[CaptionSpan], CleanupFailure> in
-            // Ignores cancellation for 5 s.
-            let end = ContinuousClock.now + .seconds(5)
-            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
-            return .success([])
+    /// Deterministic (main f331800 went red on a 2 s wall-clock bound): the test fires the timer itself while the call
+    /// is held by a latch that ignores cancellation, so `race` can only answer by abandoning the call. A `race` that
+    /// waited for the call would never return, and the time limit fails the test.
+    @Test(.timeLimit(.minutes(1))) func theTimeoutAnswersWhileTheCallIsStuck() async {
+        let stuck = Latch()
+        let timer = Latch()
+        let work = Task { () -> Result<[CaptionSpan], CleanupFailure> in
+            await stuck.wait()
+            return .success([CaptionSpan(firstWord: 0, lastWord: 0, text: "late")])
         }
-        let started = ContinuousClock.now
-        let outcome = await OnDeviceCaptionCleaner.race(stuck, timeout: .milliseconds(100))
-        #expect(ContinuousClock.now - started < .seconds(2))
-        #expect(outcome == .failure(.failed))
+        let race = Task { await OnDeviceCaptionCleaner.race(work, timer: { await timer.wait() }) }
+        while timer.waiting == 0 || stuck.waiting == 0 { await Task.yield() }
+        timer.open()
+        #expect(await race.value == .failure(.failed))
+        #expect(work.isCancelled)
+        #expect(stuck.waiting == 1)  // still stuck: abandoned, not awaited
+        stuck.open()
+        _ = await work.value
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aQuickCallWinsAndAStuckTimerIsLeftBehind() async {
+        let timer = Latch()
         let quick = Task { () -> Result<[CaptionSpan], CleanupFailure> in
             .success([CaptionSpan(firstWord: 0, lastWord: 0, text: "Hi")])
         }
-        #expect(
-            await OnDeviceCaptionCleaner.race(quick, timeout: .seconds(5))
-                == .success([CaptionSpan(firstWord: 0, lastWord: 0, text: "Hi")]))
+        let outcome = await OnDeviceCaptionCleaner.race(quick, timer: { await timer.wait() })
+        #expect(outcome == .success([CaptionSpan(firstWord: 0, lastWord: 0, text: "Hi")]))
+        timer.open()
+    }
+
+    @Test(.timeLimit(.minutes(1))) func cancellingTheCallerAnswersCancelled() async {
+        let stuck = Latch()
+        let work = Task { () -> Result<[CaptionSpan], CleanupFailure> in
+            await stuck.wait()
+            return .success([])
+        }
+        let race = Task { await OnDeviceCaptionCleaner.race(work, timer: { await stuck.wait() }) }
+        while stuck.waiting < 2 { await Task.yield() }
+        race.cancel()
+        #expect(await race.value == .failure(.cancelled))
+        stuck.open()
+        _ = await work.value
     }
 
     /// Prints this machine's answer for the ledger (S13).
@@ -80,5 +106,36 @@ import Testing
             .joined(separator: ",")
         let screen = chunk.vocabulary.map { "\"\($0)\"" }.joined(separator: ",")
         return "{\"first_word\":\(chunk.firstWord),\"words\":[\(words)],\"draft\":[\(draft)],\"on_screen\":[\(screen)]}"
+    }
+}
+
+/// Holds every waiter until `open()`, and ignores cancellation (a stand-in for a model call that doesn't honour it).
+final class Latch: Sendable {
+    private struct State {
+        var isOpen = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+    private let state = Mutex(State())
+
+    var waiting: Int { state.withLock { $0.waiters.count } }
+
+    func wait() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let open = state.withLock { state -> Bool in
+                if state.isOpen { return true }
+                state.waiters.append(continuation)
+                return false
+            }
+            if open { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            state.isOpen = true
+            defer { state.waiters = [] }
+            return state.waiters
+        }
+        for waiter in waiters { waiter.resume() }
     }
 }
