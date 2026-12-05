@@ -35,6 +35,11 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (final review of #38, I2 Important): three validator rules had tests that passed with the rule deleted. Each rule now has a case that breaks only it; checked by deleting each rule in turn (run length, share, 84 characters, 40 words: each fails exactly its own test). (cost if wrong: none.)
 - Ruling (final review of #38, M1): stale `R4`/`R6`/`R2` references corrected to plan rulings P4, P6, P2. M4's two untested redaction paths (a draft text with no flagged word, two placeholders in one span) now have tests. (cost if wrong: none.)
 
+- Ruling (final review of #41, I1 Important): "the reason shown is the first raw chunk's" had no test; `theFirstRawChunksReasonIsShown` fails when the first reason is overwritten (mutation checked). (cost if wrong: none.)
+- Ruling (final review of #41, I2 Important): the re-chunking after a Claude failure had no test; `aClaudeFailureReChunksForTheOnDeviceModel` fails without it (mutation checked). (cost if wrong: none.)
+- Ruling (final review of #41, M5, M6): `sentToClaude` now uses the reason mapping (a cleaner's own `.llm(.missingKey)` sends nothing; test failed first); the second half of a `.tooLong` split checks cancellation first. (cost if wrong: none.)
+- Ruling (final review of #41, M4): Download Now waits (at most 1 s) for the download to report itself running before the first read, so `Downloading…` is the first status. The new test passed before the change (the fake's scheduling happens to order it); kept as a guard. (cost if wrong: none.)
+
 ## Answers settled on the SDK (S13, S24)
 
 To be filled by PR 3 from the `macos` job.
@@ -48,4 +53,7 @@ Nothing yet.
 - (#38 review M2) Spoken forms of secrets aren't flagged: `my password is hunter22`, `morgan at example dot com`, `sk dash ant …`. design/07's rules need `:` or `=`; S7 names only those rules. A transcript-only rule (`password|passcode|pin` followed by a value, a spoken-email shape) would close it.
 - (#38 review M3) `forClaude`'s fuzzy match lets short on-screen names through (`Mike` when "like" is said: distance 1 at length 4, as §5.3 allows). Consider an exact normalised match under 6 characters.
 - (#38 review M5) A single-word element title that isn't name-like (`inbox`) isn't kept, though §5.3 keeps titles of up to 4 words whole; harmless for spelling.
+- (#41 review M1) Cancelling while reading the screen isn't timed: a regression that waited for the 15 s budget would still pass.
+- (#41 review M2) Cancelling during the 2 s busy-retry wait, and the loop-top cancellation check, have no tests.
+- (#41 review M3) The pane model's generation check has no test (needs a fake whose availability can be held).
 - (#38 review M6) Ranking ties sort case-sensitively (`Zebra` before `apple`).

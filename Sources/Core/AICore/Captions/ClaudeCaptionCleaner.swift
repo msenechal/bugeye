@@ -61,10 +61,14 @@ public struct ClaudeCaptionCleaner: CaptionCleaning {
             flagged.contains($0.offset) ? TranscriptRedactor.placeholder : $0.element
         }
         let draft = chunk.draft.map { span -> CaptionSpan in
-            let range = (span.firstWord - chunk.firstWord)...(span.lastWord - chunk.firstWord)
-            let anyFlagged = range.contains { flagged.contains($0) }
-            // A draft text holding a flagged word is rebuilt from the redacted words; any other is redacted itself.
-            let text = anyFlagged ? words[range].joined(separator: " ") : TranscriptRedactor.redact(span.text)
+            let lo = span.firstWord - chunk.firstWord
+            let hi = span.lastWord - chunk.firstWord
+            // A draft text holding a flagged word is rebuilt from the redacted words; any other, or a span that isn't
+            // inside the chunk (claude-review of #38), is redacted by its own text.
+            let inside = lo >= 0 && lo <= hi && hi < words.count
+            let text =
+                inside && (lo...hi).contains(where: flagged.contains)
+                ? words[lo...hi].joined(separator: " ") : TranscriptRedactor.redact(span.text)
             return CaptionSpan(firstWord: span.firstWord, lastWord: span.lastWord, text: text)
         }
         let vocabulary = chunk.vocabulary.filter { !TranscriptRedactor.flags($0) }

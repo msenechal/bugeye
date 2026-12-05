@@ -179,7 +179,8 @@ public struct CaptionPipeline: CaptionPreparing {
                     case .failure(.cancelled):
                         return false
                     case .failure(let failure):
-                        if failure != .missingKey { sentToClaude = true }
+                        // Anything but a missing key means a body reached `send` (plan P3).
+                        if CaptionPipeline.claudeReason(for: failure) != .noKey { sentToClaude = true }
                         pipeline.log("chunk \(index)/\(total) claude \(failure.logName)")
                         claudeReason = CaptionPipeline.claudeReason(for: failure)
                         claudeFailed = true
@@ -243,6 +244,7 @@ public struct CaptionPipeline: CaptionPreparing {
                 pipeline.log("chunk \(index)/\(total) onDevice tooLong")
                 let middle = draft.count / 2
                 for half in [Array(draft[..<middle]), Array(draft[middle...])] {
+                    if Task.isCancelled { return false }
                     let halfChunk = CleanupChunker.chunk(
                         half, transcript: transcript,
                         vocabulary: vocabulary.local(forChunk: Self.words(half, transcript)))

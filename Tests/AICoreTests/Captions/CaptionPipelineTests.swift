@@ -533,3 +533,39 @@ final class HeldClaude: LLMClient {
         #expect(bytes.contains("GitHub"))
     }
 }
+
+@Suite struct CaptionPipelineReviewTests {
+    /// Final review of #41, I1: the reason shown is the first raw chunk's.
+    @Test func theFirstRawChunksReasonIsShown() async {
+        var h = Harness()
+        h.speech = FakeSpeechTranscriber(result: .success(words(60)))  // on-device chunks of 8 and 4 spans
+        h.onDevice = FakeCaptionCleaner(answers: [.failure(.busy), .failure(.busy), .failure(.failed)])
+        let result = await h.run()
+        #expect(result.notice == .raw(claude: nil, onDevice: .busy))
+    }
+
+    /// Final review of #41, I2: after a Claude failure the rest is re-chunked for the on-device model.
+    @Test func aClaudeFailureReChunksForTheOnDeviceModel() async {
+        var h = Harness()
+        h.useClaude()
+        h.speech = FakeSpeechTranscriber(result: .success(words(625)))  // 125 spans
+        h.llm = ScriptedClaude([.fail(.transport("offline"))])
+        let result = await h.run()
+        #expect(h.onDevice.chunks.map(\.draft.count) == Array(repeating: 8, count: 15) + [5])
+        #expect(h.log.all.contains("chunk 1/16 onDevice ok"))
+        #expect(result.notice == .claudeFellBack(.unreachable))
+    }
+
+    /// Final review of #41, M5: a client's own missing-key failure sends nothing either.
+    @Test func anLLMMissingKeyFailureIsNotSent() async {
+        var h = Harness()
+        h.useClaude()
+        let pipeline = CaptionPipeline(
+            speech: h.speech, onDevice: h.onDevice,
+            claude: FakeCaptionCleaner(answers: [.failure(.llm(.missingKey))]), screen: h.screen, motion: h.motion,
+            settings: h.store, log: { _ in })
+        let result = await pipeline.prepare(h.request) { _ in }
+        #expect(result.notice == .claudeFellBack(.noKey))
+        #expect(!result.sentToClaude)
+    }
+}
