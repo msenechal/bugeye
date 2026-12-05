@@ -1,6 +1,6 @@
 # Wave 2: The timeline window
 
-**Status:** draft for approval, revised after the Wave 2 spec review and your decisions B5–B8 · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass → Mac batch → manual pass
+**Status:** approved 5 Dec 2026 (after the Wave 2 spec review and decisions B5–B8; user confirmed the automatic-zoom quick GIF, remembered export choice and disclosure-first "Sent to Claude") · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass → Mac batch → manual pass
 
 The timeline window is where a recording is edited: it grows `design/04`'s trim window into one window with a preview, a filmstrip with trim handles, a **Zoom** lane and a **Captions** lane, an inspector, and an **Export…** sheet. It opens on a recording from Quick Access, with the automatic zoom plan already in place; captions arrive while you work. Exports are delivered like captures. Quick Access ⋯ → `Export GIF…` exports a recording as a GIF without opening the window (contracts B8). This epic owns the window, its editing model, the per-recording store, delivery, and the wiring that installs the motion engine, the caption pipeline and the exporter (`docs/specs/2026-12-05-wave-2-contracts.md`; motion, captions and export are their own specs).
 

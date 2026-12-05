@@ -1,6 +1,6 @@
 # Wave 2: Export and preview
 
-**Status:** draft for approval, revised after the Wave 2 spec review and your decisions B5–B8 · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass (its Mac checks run in the timeline's batch)
+**Status:** approved 5 Dec 2026 (after the Wave 2 spec review and decisions B5–B8; user confirmed the automatic-zoom quick GIF, remembered export choice and disclosure-first "Sent to Claude") · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass (its Mac checks run in the timeline's batch)
 
 This epic draws the motion core's frames onto real video. One custom AVFoundation compositor runs every frame of a recording through `FrameComposing.displayList(at:)` and the Editor's display-list executor, for the timeline window's live preview and for the trimmed MP4 export; the GIF encoder draws the same lists frame by frame, for the window's GIF export and for Quick Access ⋯ → `Export GIF…` (contracts B8). It implements the contract's `MediaExporting` (`docs/specs/2026-12-05-wave-2-contracts.md` §4.5) as `MediaExporter`, and provides `PreviewComposition` for the window. It has no window, no settings and no wiring: the timeline's wiring installs it.
 

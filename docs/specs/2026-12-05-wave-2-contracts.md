@@ -1,6 +1,6 @@
 # Wave 2: Contracts
 
-**Status:** draft for approval, revised after the Wave 2 spec review and your decisions B5–B8 · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass
+**Status:** approved 5 Dec 2026 (after the Wave 2 spec review and decisions B5–B8; user confirmed the automatic-zoom quick GIF, remembered export choice and disclosure-first "Sent to Claude") · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass
 
 Wave 2 builds the **recording timeline window**: after a recording, Bugeye plans zooms from the event timeline Wave 1 records, transcribes the speech on device, cleans the captions up (on device, or with Claude if you choose), and lets you trim, edit zooms and captions, preview, and export an MP4 (captions off, burned in, or a `.srt` beside it) or a GIF. It runs as four epics in four parallel cloud sessions (`design/14` R1), after one small pull request, **the Wave 2 contracts PR**, lands every shared type, port, amendment and shell change they need. This spec and the four epic specs (`docs/specs/2026-12-05-wave-2-{motion,captions,export,timeline}.md`) were written together; where they disagree, this spec wins.
 

@@ -1,6 +1,6 @@
 # Wave 2: Motion core
 
-**Status:** draft for approval, revised after the Wave 2 spec review · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass (no Mac batch of its own: the timeline's covers it)
+**Status:** approved 5 Dec 2026 (after the Wave 2 spec review and decisions B5–B8; user confirmed the automatic-zoom quick GIF, remembered export choice and disclosure-first "Sent to Claude") · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass (no Mac batch of its own: the timeline's covers it)
 
 The motion core is the pure half of `design/14` §2's "one motion engine": it turns a recording's event timeline into zoom segments and a camera path, a transcript into timed, line-broken captions, clicks and shortcuts into action captions, a document into an `.srt`, and any moment of a recording into the display list the compositor draws. It is portable, deterministic and tested on Linux; it has no window, no settings and no wiring. It implements the contract's `MotionEngine` as `Motion` (`docs/specs/2026-12-05-wave-2-contracts.md` §4.2), which the captions and timeline epics call and the export epic draws. Wave 4's guide video reuses it.
 

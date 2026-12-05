@@ -1,6 +1,6 @@
 # Wave 2: Speech and captions
 
-**Status:** draft for approval, revised after the Wave 2 spec review and your decisions B5–B8 · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass → Mac batch → manual pass
+**Status:** approved 5 Dec 2026 (after the Wave 2 spec review and decisions B5–B8; user confirmed the automatic-zoom quick GIF, remembered export choice and disclosure-first "Sent to Claude") · **Date:** 5 December 2026 · **Process:** spec (this) → plan → execution → final review → fix pass → Mac batch → manual pass
 
 This epic turns a recording into a clean caption track: it reads the recording's on-screen words, transcribes its speech on device with word timings, cleans the captions up with Apple's on-device model (default) or Claude (a setting), falls back step by step to the raw transcript, and describes clicks when nobody speaks. It implements the contract's `CaptionPreparing` (`docs/specs/2026-12-05-wave-2-contracts.md` §4.3) and adds the **Captions** settings pane. The timeline window calls it when a recording is opened (timeline §5.3); the motion core splits and times the cues.
 
