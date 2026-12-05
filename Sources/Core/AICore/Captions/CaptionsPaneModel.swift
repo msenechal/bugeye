@@ -130,7 +130,11 @@ public final class CaptionsPaneModel {
     public func downloadNow() async {
         let transcriber = transcriber
         let download = Task.detached { () -> Void in try? await transcriber.downloadModel() }
-        // Show "Downloading…" at once, then the real figures.
+        // Show "Downloading…" first (final review of #41, M4): wait, briefly, until the download says it runs.
+        for _ in 0..<100 {
+            if case .downloading = await transcriber.downloadState() { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
         await refresh()
         await download.value
         await refresh()
