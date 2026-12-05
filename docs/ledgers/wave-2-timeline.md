@@ -48,6 +48,8 @@ Copied from the contracts ledger (Wave 1 K39):
 - Ruling: the open timeout (10 s) doesn't await the movie loader once it fires, so an adapter that ignores cancellation can't hold the window. (cost if wrong: none.)
 - Ruling: `timeline.lastExport` reports `error: cancelled` after a cancel (the spec lists `running`, a name or `error: <description>`). (cost if wrong: none.)
 - Ruling: one test failure was seen once in an early 3× run of the session suites and never reproduced in 40 later runs (25 of the session suites, 15 of all `RecordingCoreTests`); its message was not captured. (cost if wrong: a rare flake in CI, which would then be reproduced from its message.)
+- Ruling (final review of #39, I1): L16 rests on the check and the rename running in one actor job and the removal queued on the same actor; a `beforeRename` hook test deletes mid-write and a mutation removing outside the actor fails it. (cost if wrong: none.)
+- Ruling (final review of #39, M1, M4, M5): Cocoa errors without a POSIX cause map to the nearest errno; `markDeleted` also removes `.<name>.tmp`; a deleted capture loads as none. (cost if wrong: none.)
 
 ## Waiting on user
 
@@ -55,5 +57,6 @@ Nothing yet.
 
 ## Backlog
 
+- 2026-12-05, #39 final review M6: an MP4 delivered to the temp folder leaves its `.srt` there; Quick Access's Save moves only the movie, so the subtitles are purged with the temp folder.
 - 2026-12-05, #37 final review M2: seeded property tests of the editor's float edges (normalised, id survives, counts kept, trim ≥ 0.1).
 - 2026-12-05, #37 final review M3: a test where the engine's segment normalises away; deleting a zoom leaves the others' `isAutomatic`.

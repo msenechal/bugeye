@@ -23,6 +23,13 @@ public final class EditStore: Sendable {
     private let deleted = Mutex<Set<CaptureID>>([])
     private let pending = Mutex(0)
     private let files = Files()
+    private let renameHook = Mutex<(@Sendable (URL) -> Void)?>(nil)
+
+    /// For tests: runs inside a write, after its temp file and before its rename, with the target URL.
+    public var beforeRename: (@Sendable (URL) -> Void)? {
+        get { renameHook.withLock { $0 } }
+        set { renameHook.withLock { $0 = newValue } }
+    }
 
     public init(home: String, log: @escaping @Sendable (String) -> Void = { _ in }) {
         self.home = home
@@ -45,7 +52,7 @@ public final class EditStore: Sendable {
 
     /// The stored document, normalised; nil when missing, unreadable, of another version or of another capture.
     public func loadEdit(_ id: CaptureID) async -> RecordingEdit? {
-        guard let data = await files.read(editURL(for: id)),
+        guard !isDeleted(id), let data = await files.read(editURL(for: id)),
             let edit = try? JSONDecoder().decode(RecordingEdit.self, from: data),
             edit.version == RecordingEdit.version, edit.capture == id
         else { return nil }
@@ -54,7 +61,7 @@ public final class EditStore: Sendable {
 
     /// The cached transcript; nil when missing, unreadable or of another version.
     public func loadTranscript(_ id: CaptureID) async -> SpeechTranscript? {
-        guard let data = await files.read(transcriptURL(for: id)),
+        guard !isDeleted(id), let data = await files.read(transcriptURL(for: id)),
             let transcript = try? JSONDecoder().decode(SpeechTranscript.self, from: data),
             transcript.version == SpeechTranscript.version
         else { return nil }
@@ -70,7 +77,7 @@ public final class EditStore: Sendable {
         guard let data = try? Self.encoder.encode(edit) else { return .failed(0) }
         begin()
         defer { end() }
-        return await files.write(data, to: editURL(for: id)) { self.isDeleted(id) }
+        return await files.write(data, to: editURL(for: id), hook: beforeRename) { self.isDeleted(id) }
     }
 
     /// Caches a transcript; a failure is only logged (`save failed: <errno>`, L21); dropped once the capture is
@@ -79,7 +86,7 @@ public final class EditStore: Sendable {
         guard !isDeleted(id), let data = try? Self.encoder.encode(transcript) else { return }
         begin()
         defer { end() }
-        let outcome = await files.write(data, to: transcriptURL(for: id)) { self.isDeleted(id) }
+        let outcome = await files.write(data, to: transcriptURL(for: id), hook: beforeRename) { self.isDeleted(id) }
         if case .failed(let code) = outcome { log("save failed: \(code)") }
     }
 
@@ -91,7 +98,8 @@ public final class EditStore: Sendable {
         deleted.withLock { _ = $0.insert(id) }
         begin()
         let files = files
-        let urls = [editURL(for: id), transcriptURL(for: id)]
+        // The finals, and a temp file a crash may have left between write and rename (final review of #39, M4).
+        let urls = [editURL(for: id), transcriptURL(for: id)].flatMap { [$0, Files.tempURL(for: $0)] }
         Task.detached {
             await files.remove(urls)
             self.end()
@@ -155,10 +163,18 @@ private actor Files {
     }
 
     /// `.<name>.tmp` beside the target, then `rename(2)`. Checks `isDeleted` just before writing.
-    func write(_ data: Data, to url: URL, isDeleted: @Sendable () -> Bool) -> EditStore.SaveOutcome {
+    static func tempURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".tmp")
+    }
+
+    /// The check and the rename run in this one job, with no suspension between them: a `markDeleted` either comes
+    /// first (the write is dropped) or queues its removal behind this write (L16).
+    func write(
+        _ data: Data, to url: URL, hook: (@Sendable (URL) -> Void)?, isDeleted: @Sendable () -> Bool
+    ) -> EditStore.SaveOutcome {
         guard !isDeleted() else { return .dropped }
         let folder = url.deletingLastPathComponent()
-        let temp = folder.appendingPathComponent("." + url.lastPathComponent + ".tmp")
+        let temp = Self.tempURL(for: url)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: temp)
@@ -166,6 +182,7 @@ private actor Files {
             try? FileManager.default.removeItem(at: temp)
             return .failed(Self.code(of: error))
         }
+        hook?(url)
         guard rename(temp.path, url.path) == 0 else {
             let code = errno
             unlink(temp.path)
@@ -178,12 +195,20 @@ private actor Files {
         for url in urls { try? FileManager.default.removeItem(at: url) }
     }
 
-    /// The POSIX errno under a Foundation error, else its code.
+    /// The POSIX errno under a Foundation error; a Cocoa code without one is mapped to the nearest errno (final
+    /// review of #39, M1).
     private static func code(of error: any Error) -> Int32 {
         let error = error as NSError
         if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError, underlying.domain == NSPOSIXErrorDomain {
             return Int32(truncatingIfNeeded: underlying.code)
         }
-        return Int32(truncatingIfNeeded: error.code == 0 ? 1 : error.code)
+        if error.domain == NSPOSIXErrorDomain { return Int32(truncatingIfNeeded: error.code) }
+        switch CocoaError.Code(rawValue: error.code) {
+        case .fileWriteFileExists: return EEXIST
+        case .fileWriteOutOfSpace: return ENOSPC
+        case .fileWriteNoPermission, .fileReadNoPermission: return EACCES
+        case .fileNoSuchFile, .fileReadNoSuchFile: return ENOENT
+        default: return EIO
+        }
     }
 }
