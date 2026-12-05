@@ -85,7 +85,10 @@ Plan: `docs/plans/2026-12-05-wave-2-contracts-ci-speed.md`. Touches only contrac
   file or a revert gets another, so the build sees exactly the files that differ from the cached commit. Checked
   on Linux (touch-all rebuilds; stamping twice builds nothing; one edited file's `.o` holds the new symbol and
   reverting it recompiles it) and on CI with a probe commit (7acf04e, reverted) that changed `BugeyeCoreModule`:
-  both jobs compiled it in and `bugeyeCoreModuleLinks` failed. This is the same trust as a local incremental
+  both jobs compiled it in and `bugeyeCoreModuleLinks` failed. The revert is the other direction (an *older*
+  stamp than the cached output): runs 47560735617 and 47560737704 restored the probe's cache
+  (`…-7acf04e…`), recompiled the reverted file and `bugeyeCoreModuleLinks` passed. So a changed stamp counts as a
+  change, not only a newer one (claude-review of #54). This is the same trust as a local incremental
   build. If a stale build is ever suspected: a manual run with `clean: true`, or bump the key's `v1`.
   (cost if wrong: medium; an incremental-build bug could hide a failure until the next clean build. Every
   toolchain or image change starts clean, and the probe shows dependents are rebuilt.)
