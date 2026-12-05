@@ -129,3 +129,55 @@ func answer(_ captions: [(Int, Int, String)]) -> String {
         #expect(await ClaudeCaptionCleaner(client: FakeLLM(), model: { "m" }).availability() == .ready)
     }
 }
+
+@Suite struct ClaudeChunkBoundaryTests {
+    /// Final review I1: a chunk boundary inside a secret left both halves unflagged.
+    @Test func aSecretSplitAcrossChunksIsRedactedInBoth() async throws {
+        let text = "my card is 4111 1111 1111 1111 thanks and the password: hunter22 okay"
+        let transcript = SpeechTranscript(
+            words: text.components(separatedBy: " ").enumerated().map {
+                SpokenWord(text: $0.element, range: MediaRange(start: Double($0.offset), end: Double($0.offset) + 0.5))
+            })
+        // Cuts after "4111 1111" (word 4) and after "password:" (word 10).
+        let parts = [
+            [CaptionSpan(firstWord: 0, lastWord: 4, text: "my card is 4111 1111")],
+            [CaptionSpan(firstWord: 5, lastWord: 10, text: "1111 1111 thanks and the password:")],
+            [CaptionSpan(firstWord: 11, lastWord: 12, text: "hunter22 okay")],
+        ]
+        for part in parts {
+            let chunk = CleanupChunker.chunk(part, transcript: transcript, vocabulary: [])
+            let llm = FakeLLM()
+            _ = try? await ClaudeCaptionCleaner(client: llm, model: { "m" }).clean(chunk)
+            let body = String(describing: try #require(llm.requests.first))
+            #expect(!body.contains("4111") && !body.contains("1111") && !body.contains("hunter22"), "\(body)")
+        }
+    }
+
+    @Test func aRedactedSplitWordIsRestoredFromTheChunksOwnWords() {
+        let transcript = SpeechTranscript(
+            words: ["card", "4111", "1111", "1111", "1111"].enumerated().map {
+                SpokenWord(text: $0.element, range: MediaRange(start: Double($0.offset), end: Double($0.offset) + 0.5))
+            })
+        let chunk = CleanupChunker.chunk(
+            [CaptionSpan(firstWord: 3, lastWord: 4, text: "1111 1111")], transcript: transcript, vocabulary: [])
+        #expect(chunk.flagged == [3, 4])
+        let restored = ClaudeCaptionCleaner.restore(
+            [CaptionSpan(firstWord: 3, lastWord: 4, text: "[redacted].")], chunk: chunk)
+        #expect(restored == [CaptionSpan(firstWord: 3, lastWord: 4, text: "1111 1111.")])
+    }
+
+    @Test func aDraftTextWithoutAFlaggedWordIsStillRedacted() {
+        let chunk = CleanupChunk(
+            firstWord: 0, words: ["see", "notes"],
+            draft: [CaptionSpan(firstWord: 0, lastWord: 1, text: "see morgan@example.com")], vocabulary: [])
+        #expect(ClaudeCaptionCleaner.redacted(chunk).draft.first?.text == "see [redacted]")
+    }
+
+    @Test func twoPlaceholdersGetTheirOwnRuns() {
+        let chunk = CleanupChunk(
+            firstWord: 0, words: ["mail", "a@b.io", "or", "c@d.io"], draft: [], vocabulary: [])
+        let restored = ClaudeCaptionCleaner.restore(
+            [CaptionSpan(firstWord: 0, lastWord: 3, text: "Mail [redacted] or [redacted].")], chunk: chunk)
+        #expect(restored == [CaptionSpan(firstWord: 0, lastWord: 3, text: "Mail a@b.io or c@d.io.")])
+    }
+}

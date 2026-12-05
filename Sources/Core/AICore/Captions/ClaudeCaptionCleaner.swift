@@ -56,7 +56,7 @@ public struct ClaudeCaptionCleaner: CaptionCleaning {
     /// The chunk as sent: words redacted over the joined text (S16), each draft text built from the redacted words,
     /// flagged vocabulary terms dropped.
     public static func redacted(_ chunk: CleanupChunk) -> CleanupChunk {
-        let flagged = TranscriptRedactor.flaggedWords(chunk.words)
+        let flagged = flags(chunk)
         let words = chunk.words.enumerated().map {
             flagged.contains($0.offset) ? TranscriptRedactor.placeholder : $0.element
         }
@@ -71,10 +71,17 @@ public struct ClaudeCaptionCleaner: CaptionCleaning {
         return CleanupChunk(firstWord: chunk.firstWord, words: words, draft: draft, vocabulary: vocabulary)
     }
 
+    /// Local indices of the words to redact: those flagged with context around the chunk, and those the redactor
+    /// flags in the chunk's own words.
+    static func flags(_ chunk: CleanupChunk) -> Set<Int> {
+        TranscriptRedactor.flaggedWords(chunk.words)
+            .union(chunk.flagged.map { $0 - chunk.firstWord }.filter { chunk.words.indices.contains($0) })
+    }
+
     /// Puts the raw words back where Claude copied `[redacted]` (S7): the k-th placeholder in a caption becomes the
     /// k-th run of flagged words in its span; if the counts differ, the caption is its span's raw words.
     public static func restore(_ spans: [CaptionSpan], chunk: CleanupChunk) -> [CaptionSpan] {
-        let flagged = TranscriptRedactor.flaggedWords(chunk.words)
+        let flagged = flags(chunk)
         return spans.map { span in
             guard span.text.contains(TranscriptRedactor.placeholder) else { return span }
             let lo = span.firstWord - chunk.firstWord

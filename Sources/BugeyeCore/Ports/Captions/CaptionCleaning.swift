@@ -18,12 +18,18 @@ public struct CleanupChunk: Hashable, Sendable {
     /// Spans with global word indices, inside `firstWord ..< firstWord + words.count`.
     public var draft: [CaptionSpan]
     public var vocabulary: [String]
+    /// Global indices of the chunk's words the redactor flagged when it read them with the words around the chunk
+    /// (final review I1: a chunk boundary can cut a secret in two). The Claude cleaner also flags the chunk's own words.
+    public var flagged: Set<Int>
 
-    public init(firstWord: Int, words: [String], draft: [CaptionSpan], vocabulary: [String]) {
+    public init(
+        firstWord: Int, words: [String], draft: [CaptionSpan], vocabulary: [String], flagged: Set<Int> = []
+    ) {
         self.firstWord = firstWord
         self.words = words
         self.draft = draft
         self.vocabulary = vocabulary
+        self.flagged = flagged
     }
 
     /// The global index of the last word.
