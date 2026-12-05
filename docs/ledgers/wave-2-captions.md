@@ -18,6 +18,8 @@ Trust this file and `git log` over memory.
 | PR 1 | ready | 2abf80c | #38; `linux`, `macos`, `review` green on 2abf80c; claude-review: 1 Minor (partial-match test), fixed in a95c678 |
 | 9 | done | 013914c | seen failing on the missing names; a first draft hung the cancellation test (the harness's instant sleep ended the screen budget before the gate held), fixed in the harness |
 | 10 | done | 508274e | seen failing on the missing names |
+| review PR 2 | done | 7ca6ec3, f8a9546 | fresh final review of #41: 0 Critical, 2 Important (tests), 6 Minor |
+| 11–13 | done | (adapters branch) | not compiled here; `macos` run 47529559939 green on the first try |
 
 ## Rulings
 
@@ -49,7 +51,10 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 
 ## Answers settled on the SDK (S13, S24)
 
-To be filled by PR 3 from the `macos` job.
+From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:
+- Every Speech and FoundationModels name the spec assumed compiled unchanged (see the S13/S24 ruling above). Contextual strings: `AnalysisContext.contextualStrings[.general]` + `SpeechAnalyzer.setContext(_:)` exist, so the vocabulary reaches the recogniser.
+- On the hosted runner: `SpeechTranscriber.isAvailable == false`, so `availability()` is `unsupported` and `bestAvailableAudioFormat` is nil; `SystemLanguageModel` is `unavailable(deviceNotEligible)`, mapped to `notSupported`. `SpeechProbe` and `OnDeviceModelProbe` tests report `Not run: …` there, and the Vision-gated screen test reports its OCR reason. They run in the Mac batch.
+- Still open for the Mac batch: whether the vocabulary changes spelling (`recordsWhetherVocabularyChangesSpelling` prints it), word timing against the synthesizer's markers (S22), and background rate limiting (S17).
 
 ## Waiting on user
 
