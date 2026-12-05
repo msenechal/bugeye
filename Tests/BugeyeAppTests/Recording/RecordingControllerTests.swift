@@ -53,7 +53,9 @@ final class FakeRecorder: RecorderDriving, @unchecked Sendable {
     func prepare(_ request: StreamRequest) async throws {
         note("prepare")
         self.request = request
-        for _ in 0..<1000 where holdsPrepare { try? await Task.sleep(for: .milliseconds(5)) }
+        // A gate: held until the test releases it (the safety net is far beyond any test's run).
+        let end = ContinuousClock.now + .seconds(120)
+        while holdsPrepare, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(5)) }
         note("prepared")
         if let failPrepare { throw failPrepare }
     }
@@ -175,7 +177,7 @@ final class FakeSurfaces: RecordingSurfaces {
 
     /// Waits for async effects to settle (bounded; no run-loop spinning).
     private func settle(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+        await eventually(condition)
     }
 
     private func s1() -> SessionID { SessionID(1) }

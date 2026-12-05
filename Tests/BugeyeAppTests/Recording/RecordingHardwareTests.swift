@@ -87,7 +87,8 @@ enum HardwareProbe {
         session.addOutput(output)
         session.startRunning()
         defer { session.stopRunning() }
-        for _ in 0..<60 where counter.frames == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        let end = ContinuousClock.now + .seconds(30)
+        while counter.frames == 0, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(50)) }
         #expect(counter.frames > 0)
     }
 }

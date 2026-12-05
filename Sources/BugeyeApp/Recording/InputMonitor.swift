@@ -215,6 +215,10 @@ final class InputMonitor {
         }
     }
 
+    /// Where window lookups run. Its label is checked by tests.
+    nonisolated static let lookupQueue = DispatchQueue(
+        label: "dev.msenechal.bugeye.recording.focus", qos: .userInitiated, attributes: .concurrent)
+
     private func applyFocus(_ app: App, window: (id: CGWindowID, frame: Rect2D)?, host: Double, generation: Int) {
         defer { onLookupResult() }
         // Stopped since: dropped, leaving a newer lookup's state alone (`stop` already cleared it; claude-review
