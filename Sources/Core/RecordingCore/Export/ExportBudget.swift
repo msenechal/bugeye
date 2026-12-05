@@ -19,14 +19,22 @@ public enum ExportBudget {
             share = 1
         }
         let source = Double(max(sourceBytes, 0))
-        return marginBytes + Int64((2 * source * share).rounded(.up))
+        return saturatingSum(marginBytes, 2 * source * share)
     }
 
     /// GIF: `0.3 × width × height × frames + 100 MB`; broken sizes count nothing.
     public static func gifBytes(size: Size2D, frames: Int) -> Int64 {
         let pixels = size.width * size.height * Double(max(frames, 0))
         guard pixels.isFinite, pixels > 0 else { return marginBytes }
-        return marginBytes + Int64((0.3 * pixels).rounded(.up))
+        return saturatingSum(marginBytes, 0.3 * pixels)
+    }
+
+    /// `base + bytes` rounded up, `Int64.max` when it doesn't fit (claude-review on #36).
+    static func saturatingSum(_ base: Int64, _ bytes: Double) -> Int64 {
+        let total = Double(base) + bytes.rounded(.up)
+        // Int64.max isn't exact as a Double: anything at or above 2^63 saturates.
+        guard total < 9_223_372_036_854_775_808.0 else { return .max }
+        return Int64(total)
     }
 
     /// Enough when `free ≥ needed`. Unknown free space (the volume couldn't be asked) doesn't block an export.

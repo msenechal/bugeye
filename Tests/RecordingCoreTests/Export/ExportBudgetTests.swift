@@ -32,6 +32,13 @@ import Testing
         #expect(ExportBudget.gifBytes(size: Size2D(width: .nan, height: 270), frames: 30) == 100_000_000)
     }
 
+    @Test func hugeInputsSaturateInsteadOfTrapping() {
+        #expect(ExportBudget.mp4Bytes(sourceBytes: .max, trim: 60, duration: 60) == .max)
+        #expect(ExportBudget.mp4Bytes(sourceBytes: .max / 2, trim: 60, duration: 60) == .max)
+        #expect(ExportBudget.gifBytes(size: Size2D(width: 1e12, height: 1e12), frames: 1_000_000) == .max)
+        #expect(ExportBudget.gifBytes(size: Size2D(width: .infinity, height: 10), frames: 3) == 100_000_000)
+    }
+
     @Test func spaceIsEnoughFromTheEstimateUpAndUnknownSpaceDoesNotBlock() {
         #expect(ExportBudget.hasSpace(needed: 600, free: 600))
         #expect(!ExportBudget.hasSpace(needed: 600, free: 599))
