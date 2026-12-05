@@ -56,6 +56,9 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (final review of #48, I6/I7 Important): the synthesizer test helper keeps the synthesizer alive, locks its sink, gives up after 30 s, requires word markers, and picks the `byteSampleOffset` unit (samples or bytes) that keeps every marker inside the file. Unverified which unit macOS 26 uses; the Mac batch's S22 check settles it.
 - Ruling (final review of #48, M5): no change; `MediaRange.duration` already clamps at 0, so a reversed run can't give negative word lengths.
 
+- Ruling (main f331800 red on macOS): `theTimeoutHoldsAgainstAStuckCall` asserted a 2 s wall-clock bound and took 2.4 s on a loaded hosted runner. The race's timer is now injectable (`race(_:timer:)`; production passes a 30 s sleep), and the test fires it itself while the call is held by a latch that ignores cancellation. It then checks the race answered `.failed`, cancelled the call and left it running. A race that waited for the call never returns and the test's one-minute time limit fails it. Two more cases are covered: a quick call wins, and cancelling the caller answers `.cancelled`. No other captions test asserts wall-clock time (checked by search). (cost if wrong: none.)
+- Ruling (Mac batch and manual pass on #51): the user reports both "all good". The vocabulary line (S24), the S22 timing result and the background `busy` count (S17) were not reported, so they are ledgered as passed, values not reported. (cost if wrong: low; the values can be re-read from a later run.)
+
 ## Answers settled on the SDK (S13, S24)
 
 From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:
