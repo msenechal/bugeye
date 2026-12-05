@@ -134,7 +134,8 @@ import Testing
         let plan = ZoomPlanner.plan(timeline: f.timeline, geometry: f.geometry, duration: f.duration)
         let pointer = PointerPath(timeline: f.timeline, area: f.builder.area)
         let path = CameraPath(segments: plan, area: f.builder.area, duration: f.duration, pointer: pointer)
-        let pauses = ZoomInputs(timeline: f.timeline, area: f.builder.area).breaks
+        // Z18 excepts only pause lines (final review M1).
+        let pauses = f.timeline.lines.filter { $0.event == .pause }.map { Double($0.t) / 1000 }
         Continuity.check(path, pauses: pauses)
     }
 

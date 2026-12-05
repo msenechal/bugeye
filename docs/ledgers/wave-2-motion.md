@@ -11,7 +11,7 @@ Trust this file and `git log` over memory.
 | 1 | done | 90f94fc | plan and ledger |
 | 2–4 | done | 860797d | test support, `ZoomRules`, `PointerPath`, `ZoomInputs`, `FastMotion`; seen failing on the missing names |
 | 5 | done | 0985655 | `ZoomPlanner`; step tests seen failing on the missing names; goldens recorded and checked by hand (see rulings) |
-| 6–7 | done | (this commit) | `CameraPath`, Add Zoom; see the ruling on test order |
+| 6–7 | done | see `git log` | `CameraPath`, Add Zoom; see the ruling on test order |
 
 ## Rulings
 
@@ -25,6 +25,13 @@ Plan rulings P1–P13 are in the plan. Every later deviation is recorded here as
 - Ruling: `two-corners`' first segment follows the pointer (the pointer leaves its viewport for about 0.9 s on its way to the second corner, more than `followOutside`). The spec's rules give that; the pan then starts from the followed centre. (cost if wrong: low; the manual pass judges it, tuning is `ZoomRules`.)
 - Ruling: `CameraPath`'s and Add Zoom's tests were written right after their code, not before (a slip in the TDD order). Each was then shown able to fail: with pans disabled and following made instant, 330 issues across the camera suite. (cost if wrong: low.)
 - Ruling: the continuity check (Z18) reads the ease or pan in progress at both ends of each 60 Hz step and takes the larger bound, since a step can cross from a hold into an ease; while following, it adds the followed centre's own step over that interval, which is the spec's `(1 − e^(−1/(60τ)))` × distance to the target. (cost if wrong: low.)
+| review | done | — | fresh final review of PR #40: 0 Critical, 3 Important, 5 Minor |
+| I1–I3, M1, M4 | done | (this commit) | each test seen failing first (4 tests, 6 issues) |
+
+- Ruling (final review I1, Important): a break at or after the first click drops or cuts the segment even when a flick moved `start` past it; before, a focus line 50 ms after a click that ended a flick was ignored and the zoom ran into the other app. (cost if wrong: none.)
+- Ruling (final review I2, Important): a break at the click's own millisecond is "after" it (P5), so the cluster is dropped instead of starting at the break. (cost if wrong: low; such a click gets no automatic zoom.)
+- Ruling (final review I3, Important): P8 revised: an empty `pointSize` plans nothing and Add Zoom returns nil, since `normalized()` clamps focus to the empty point size anyway; the contract fills `pointSize`. The composer (PR 3) still draws the frame whole. (cost if wrong: low.)
+- Ruling (final review M1, M4): the continuity check excepts only `pause` lines; Add Zoom refuses a non-finite duration. M2 (the order test can't fail), M3 (linear scans in `range()`, fine at 0.3 s an hour) and M5 (following before the first sample pulls toward the centre) are minor and go to `Backlog`.
 
 ## Waiting on user
 
@@ -32,4 +39,6 @@ Nothing.
 
 ## Backlog
 
-Nothing yet.
+- PR #40 final review M2: add a test comparing `CameraPath`'s samples with its exact evaluation, so a follow regression shows.
+- PR #40 final review M3: `ZoomPlanner.range` filters breaks and walks fast intervals linearly; use `Sorted`.
+- PR #40 final review M5: following before the first pointer sample targets the area's centre; `trackedPoint` would avoid it.
