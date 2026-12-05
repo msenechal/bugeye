@@ -36,11 +36,15 @@ Copied from the contracts ledger (Wave 1 K39):
 - Ruling (final review I2): an editor operation whose normalised result equals its input returns the input: no `isAutomatic` cleared, no `captionsEdited` set, so no undo step. (cost if wrong: none.)
 - Ruling (final review M1): Add Zoom beeps when the engine's segment would move or drop another segment on normalising. (cost if wrong: low.)
 
+- Ruling (final review of #39, I1): L16 rests on the check and the rename running in one actor job and the removal queued on the same actor; a `beforeRename` hook test deletes mid-write and a mutation removing outside the actor fails it. (cost if wrong: none.)
+- Ruling (final review of #39, M1, M4, M5): Cocoa errors without a POSIX cause map to the nearest errno; `markDeleted` also removes `.<name>.tmp`; a deleted capture loads as none. (cost if wrong: none.)
+
 ## Waiting on user
 
 Nothing yet.
 
 ## Backlog
 
+- 2026-12-05, #39 final review M6: an MP4 delivered to the temp folder leaves its `.srt` there; Quick Access's Save moves only the movie, so the subtitles are purged with the temp folder.
 - 2026-12-05, #37 final review M2: seeded property tests of the editor's float edges (normalised, id survives, counts kept, trim ≥ 0.1).
 - 2026-12-05, #37 final review M3: a test where the engine's segment normalises away; deleting a zoom leaves the others' `isAutomatic`.
