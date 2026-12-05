@@ -41,8 +41,7 @@ struct MediaExporter: MediaExporting {
         let edit = job.edit.normalized()
         let reporter = ExportProgress(progress)
         let before = Self.contents(of: job.workFolder)
-        let deadline = Self.deadline(
-            on: clock, after: ExportBudget.deadline(outputDuration: edit.outputDuration))
+        let deadline = clock.exportDeadline(after: ExportBudget.deadline(outputDuration: edit.outputDuration))
         do {
             let output = try await Self.racing(deadline) { [self] in
                 switch job.format {
@@ -281,13 +280,6 @@ struct MediaExporter: MediaExporting {
         let wait: @Sendable () async -> Void
     }
 
-    static func deadline(on clock: some Clock<Duration>, after seconds: Double) -> Deadline {
-        let end = clock.now.advanced(by: .milliseconds(Int64((seconds * 1000).rounded())))
-        return Deadline(
-            isPast: { clock.now >= end },
-            wait: { try? await clock.sleep(until: end, tolerance: nil) })
-    }
-
     /// Runs `work` against the deadline: when the deadline passes first, `work` is cancelled and `timedOut` thrown.
     static func racing<T: Sendable>(
         _ deadline: Deadline, _ work: @escaping @Sendable () async throws -> T
@@ -323,5 +315,16 @@ final class ExportProgress: Sendable {
             return true
         }
         if send { sink(clamped) }
+    }
+}
+
+extension Clock where Duration == Swift.Duration {
+    /// A deadline `seconds` from now on this clock (plan P5). A member, so an `any Clock<Duration>` calls it
+    /// without opening the existential.
+    func exportDeadline(after seconds: Double) -> MediaExporter.Deadline {
+        let end = now.advanced(by: .milliseconds(Int64((seconds * 1000).rounded())))
+        return MediaExporter.Deadline(
+            isPast: { self.now >= end },
+            wait: { try? await self.sleep(until: end, tolerance: nil) })
     }
 }
