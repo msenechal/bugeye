@@ -8,8 +8,8 @@ Trust this file and `git log` over memory.
 
 | Task | Status | Commit | CI / notes |
 |---|---|---|---|
-| 1 | done | (this commit) | plan and ledger |
-| 2 | done | (next commit) | `ExportBudgetTests` seen failing on `cannot find 'ExportBudget' in scope`, then 12 passing |
+| 1 | done | 3acc73f | plan and ledger |
+| 2 | done | 0893837 | `ExportBudgetTests` seen failing on `cannot find 'ExportBudget' in scope`, then 12 passing |
 
 ## Rulings
 
