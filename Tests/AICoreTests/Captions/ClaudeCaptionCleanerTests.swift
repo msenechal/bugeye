@@ -181,3 +181,16 @@ func answer(_ captions: [(Int, Int, String)]) -> String {
         #expect(restored == [CaptionSpan(firstWord: 0, lastWord: 3, text: "Mail a@b.io or c@d.io.")])
     }
 }
+
+@Suite struct ClaudeRedactionBoundsTests {
+    /// claude-review of #38: a draft span outside the chunk's words trapped in `redacted`.
+    @Test func aDraftSpanOutsideTheChunkIsRedactedByItsOwnText() {
+        let chunk = CleanupChunk(
+            firstWord: 2, words: ["mail", "morgan@example.com"],
+            draft: [
+                CaptionSpan(firstWord: 0, lastWord: 5, text: "mail morgan@example.com"),
+                CaptionSpan(firstWord: 4, lastWord: 3, text: "a@b.io"),
+            ], vocabulary: [])
+        #expect(ClaudeCaptionCleaner.redacted(chunk).draft.map(\.text) == ["mail [redacted]", "[redacted]"])
+    }
+}
