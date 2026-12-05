@@ -21,6 +21,8 @@ public final class TimelineSessions {
     private var subscription: CaptureSubscription?
     /// Recordings in the order they were created, for the debug commands' `last` and file names.
     private var recordings: [CaptureID] = []
+    /// Closed windows' last writes, awaited when quitting.
+    private var closeSaves: [Task<Void, Never>] = []
     /// `timeline.lastExport`: `running`, the delivered file name, or `error: <description>`.
     public private(set) var lastExport: String?
     /// Load failures by file name, for `timeline.state` (L27).
@@ -84,6 +86,7 @@ public final class TimelineSessions {
     }
 
     private func closed(_ session: TimelineSession) {
+        if let save = session.closeSave { closeSaves.append(save) }
         sessions[session.id] = nil
         windows[session.id] = nil
         order.removeAll { $0 == session.id }
@@ -135,18 +138,23 @@ public final class TimelineSessions {
     /// The termination gate's ask: one alert for every running export; Keep Exporting cancels the quit.
     public func shouldQuit() async -> Bool {
         guard isExporting else { return true }
-        guard await presenter?.confirmStopExportForQuit() == true else { return false }
+        // No presenter to ask (never in the app): stop (final review of #44, M6).
+        if let presenter, await !presenter.confirmStopExportForQuit() { return false }
         for session in sessions.values { session.cancelExport() }
         quickGif.cancelAll()
         return true
     }
 
-    /// The termination gate's finish: pending saves are written.
+    /// The termination gate's finish: every window closes as on a user close (`editingEnded`, `closed()`, its last
+    /// write, L15; final review of #44, I3), then every write is awaited.
     public func finish() async {
-        for session in sessions.values { session.saveNow() }
-        while sessions.values.contains(where: { $0.isSaving }) {
-            try? await Task.sleep(for: .milliseconds(5))
+        for session in openSessions {
+            if let window = session.window { window.close() }
+            session.windowDidClose()
         }
+        let saves = closeSaves
+        closeSaves = []
+        for save in saves { await save.value }
         _ = await ports.store.waitForIdle()
     }
 

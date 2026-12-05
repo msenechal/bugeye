@@ -94,6 +94,33 @@ final class FakeMovieInfo: MovieInfo {
     return true
 }
 
+/// Forwards to `FakeMotionEngine` and records each composer request's zoom count (L10).
+final class SpyMotion: MotionEngine {
+    let fake: FakeMotionEngine
+    private let zooms = Mutex<[Int]>([])
+    init(_ fake: FakeMotionEngine) { self.fake = fake }
+    var composerZoomCounts: [Int] { zooms.withLock { $0 } }
+    func zoomPlan(timeline: TimelineFile, geometry: VideoGeometry, duration: Double) -> [ZoomSegment] {
+        fake.zoomPlan(timeline: timeline, geometry: geometry, duration: duration)
+    }
+    func zoomSegment(at t: Double, in edit: RecordingEdit, timeline: TimelineFile?) -> ZoomSegment? {
+        fake.zoomSegment(at: t, in: edit, timeline: timeline)
+    }
+    func draftSpans(_ transcript: SpeechTranscript) -> [CaptionSpan] { fake.draftSpans(transcript) }
+    func timedCues(_ spans: [CaptionSpan], transcript: SpeechTranscript, duration: Double) -> [CaptionCue] {
+        fake.timedCues(spans, transcript: transcript, duration: duration)
+    }
+    func actionCaptions(timeline: TimelineFile, duration: Double) -> [CaptionCue] {
+        fake.actionCaptions(timeline: timeline, duration: duration)
+    }
+    func captionLines(_ text: String) -> [String] { fake.captionLines(text) }
+    func subtitles(_ edit: RecordingEdit) -> String { fake.subtitles(edit) }
+    func composer(_ request: ComposerRequest) -> any FrameComposing {
+        zooms.withLock { $0.append(request.edit.zoom.count) }
+        return fake.composer(request)
+    }
+}
+
 /// Every piece the timeline needs, with fakes.
 @MainActor final class TimelineFixture {
     let home: TempDirectory
@@ -109,6 +136,7 @@ final class FakeMovieInfo: MovieInfo {
     let decorations: ThumbnailDecorations
     let recorder: CaptureEventRecorder
     let motion: FakeMotionEngine
+    let spy: SpyMotion
     let captions: FakeCaptionPreparer
     let exporter: FakeMediaExporter
     let movieInfo: FakeMovieInfo
@@ -130,6 +158,7 @@ final class FakeMovieInfo: MovieInfo {
         decorations = ThumbnailDecorations(bus: bus)
         recorder = CaptureEventRecorder(bus)
         motion = FakeMotionEngine(plan: plan)
+        spy = SpyMotion(motion)
         self.captions = captions
         self.exporter = exporter
         self.movieInfo = movieInfo
@@ -145,7 +174,7 @@ final class FakeMovieInfo: MovieInfo {
                 clipboard: clipboard, notifier: notifier, settings: settings, home: home.url.path,
                 saveFolder: { save }))
         let ports = TimelinePorts(
-            motion: motion, captions: captions, exporter: exporter, movieInfo: movieInfo,
+            motion: spy, captions: captions, exporter: exporter, movieInfo: movieInfo,
             measurer: FakeTextMeasurer(), previewSize: { view, _ in Size2D(width: view.width, height: view.height) },
             store: store, bus: bus, documentWindows: documentWindows, delivery: delivery, settings: settings,
             home: home.url.path, log: { log.append($0) }, autosaveDelay: autosaveDelay,
