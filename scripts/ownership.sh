@@ -103,13 +103,31 @@ for w in "${waves[@]}"; do
         fi
     done
 done
+changed() { git diff --name-only --no-renames "$(git merge-base "$base" HEAD)" HEAD; }
+
 if [ -z "$epic" ]; then
     for w in "${waves[@]}"; do
-        if [[ "$branch" =~ ^feat/wave-?$w- ]] && [[ ! "$branch" =~ ^feat/wave$w-contracts ]]; then
+        if [[ "$branch" =~ ^feat/wave-?$w- ]] && [[ ! "$branch" =~ ^feat/wave$w-contracts(-|$) ]]; then
             echo "ownership: $branch looks like a Wave $w branch but has no known prefix"
             exit 1
         fi
     done
+    # Not an epic branch: only a Wave 2 epic's paths are checked, and they fail everywhere but on the contracts PR
+    # itself, which creates them (Wave 2 contracts §6; final review M2).
+    if [ "$branch" != "feat/wave2-contracts" ]; then
+        failures=0
+        while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            owner=$(owner_in 2 "$path")
+            [ -z "$owner" ] && continue
+            echo "ownership $branch: $path belongs to $owner"
+            failures=$((failures + 1))
+        done < <(changed)
+        if [ "$failures" -gt 0 ]; then
+            echo "ownership: $failures path(s) in a Wave 2 epic's folders"
+            exit 1
+        fi
+    fi
     echo "ownership: $branch is not an epic branch, skipped"
     exit 0
 fi
@@ -121,7 +139,7 @@ while IFS= read -r path; do
     [ "$owner" = "$epic" ] && continue
     echo "ownership $epic: $path belongs to $owner"
     failures=$((failures + 1))
-done < <(git diff --name-only --no-renames "$(git merge-base "$base" HEAD)" HEAD)
+done < <(changed)
 
 if [ "$failures" -gt 0 ]; then
     echo "ownership: $failures path(s) outside $epic's folders"

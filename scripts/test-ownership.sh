@@ -133,7 +133,20 @@ expect w2-dashed feat/wave-2-motion-x fail \
 expect w2-misspelt feat/wave2-moton-x fail \
     "ownership: feat/wave2-moton-x looks like a Wave 2 branch but has no known prefix" "true"
 expect w2-contracts feat/wave2-contracts pass "is not an epic branch, skipped" "echo x >> CLAUDE.md"
-expect w2-amendment feat/wave2-contracts-claude-md pass "is not an epic branch, skipped" "echo x >> docs/backlog.md"
+expect w2-amendment feat/wave2-contracts-claude-md pass "is not an epic branch" "echo x >> docs/backlog.md"
+# Final review M2: a Wave 2 epic's path fails on every other branch, amendment and non-epic branches included; only
+# the contracts PR itself (exactly feat/wave2-contracts) creates them.
+expect w2-amendment-epic-path feat/wave2-contracts-fix fail \
+    "ownership feat/wave2-contracts-fix: Sources/BugeyeCore/Ports/Captions/X.swift belongs to captions" \
+    "$(add Sources/BugeyeCore/Ports/Captions/X.swift)"
+expect w2-other-branch-epic-path fix/something fail \
+    "ownership fix/something: Sources/Core/MotionCore/A.swift belongs to motion" "$(add Sources/Core/MotionCore/A.swift)"
+expect w2-contracts-creates-epic-paths feat/wave2-contracts pass "" "$(add Sources/BugeyeApp/Wiring/CaptionsWiring.swift)"
+expect w2-contracts-typo feat/wave2-contractsX fail \
+    "ownership: feat/wave2-contractsX looks like a Wave 2 branch but has no known prefix" "true"
+expect w2-export-tests feat/wave2-export-x pass "" "$(add Tests/RecordingCoreTests/Export/T.swift)"
+expect w2-speech-tests feat/wave2-captions-x pass "" "$(add Tests/MacAdaptersTests/Speech/T.swift)"
+expect w2-captions-app-tests feat/wave2-captions-x pass "" "$(add Tests/BugeyeAppTests/Captions/T.swift)"
 
 if [ "$failures" -gt 0 ]; then
     echo "test-ownership: $failures failure(s)"

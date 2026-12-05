@@ -68,6 +68,8 @@ import Testing
             #expect(GifPlan.delays(count: fps * 3, fps: fps).reduce(0, +) == 300, "fps \(fps)")
         }
         #expect(GifPlan.delays(count: 0, fps: 15) == [])
+        // 8 fps: 12.5 rounds half away from zero (final review M5).
+        #expect(GifPlan.delays(count: 4, fps: 8) == [13, 12, 13, 12])
     }
 }
 
