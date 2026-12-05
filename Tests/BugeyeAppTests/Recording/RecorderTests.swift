@@ -327,23 +327,21 @@ enum Samples {
             progress: { value in
                 guard blocked.values.isEmpty else { return }
                 blocked.add(value)
-                let result = release.wait(timeout: .now() + 10)
+                let result = release.wait(timeout: .now() + 120)
                 held.withLock { $0 = result }
             },
             wait: { _ in
-                for _ in 0..<2000 where blocked.values.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+                await waitUntil { !blocked.values.isEmpty }
             })
         release.signal()
         #expect(outcome == .keptMovie(reason: "timed out"))
         #expect(!blocked.values.isEmpty)
-        // Returned while the pump was still stuck: the hold ended by this test's release, not by its 10 s timeout.
+        // Returned while the pump was still stuck: the hold ended by this test's release, not by its safety timeout.
         // (A wall-clock bound here raced the scheduler under full-suite load, probe run 47523882257.)
-        for _ in 0..<300 where held.withLock({ $0 }) == nil { try await Task.sleep(for: .milliseconds(50)) }
+        await waitUntil { held.withLock { $0 } != nil }
         #expect(held.withLock { $0 } == .success)
         #expect(FileManager.default.fileExists(atPath: mov.path))
-        for _ in 0..<100 where FileManager.default.fileExists(atPath: mp4.path) {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        await waitUntil { !FileManager.default.fileExists(atPath: mp4.path) }
         #expect(!FileManager.default.fileExists(atPath: mp4.path))
     }
 
@@ -363,19 +361,17 @@ enum Samples {
             progress: { value in
                 guard blocked.values.isEmpty else { return }
                 blocked.add(value)
-                _ = release.wait(timeout: .now() + 10)
+                _ = release.wait(timeout: .now() + 120)
             },
             wait: { _ in
-                for _ in 0..<2000 where blocked.values.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+                await waitUntil { !blocked.values.isEmpty }
             },
             trace: { event in events.withLock { $0.append(event) } })
         #expect(outcome == .keptMovie(reason: "timed out"))
         // Hold the video pump a little longer: an abort that cancels at once does it now, mid-pump.
         try await Task.sleep(for: .milliseconds(300))
         release.signal()
-        for _ in 0..<200 where !events.withLock({ $0.contains("cancelled") }) {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        await waitUntil { events.withLock { $0.contains("cancelled") } }
         let trace = events.withLock { $0 }
         let cancelled = try #require(trace.firstIndex(of: "cancelled"), "\(trace)")
         let video = try #require(trace.firstIndex(of: "video ended"), "\(trace)")
@@ -571,7 +567,7 @@ final class TestHostClock: Sendable {
                 return (7, Rect2D(x: 10, y: 20, width: 300, height: 200))
             })
         monitor.resendFocus()
-        for _ in 0..<400 where log.inputs.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        await eventually { !log.inputs.isEmpty }
         #expect(
             log.inputs == [
                 .focus(
@@ -601,20 +597,40 @@ final class TestHostClock: Sendable {
                     count += 1
                     return count
                 }
-                _ = (n == 1 ? first : second).wait(timeout: .now() + 10)
+                _ = (n == 1 ? first : second).wait(timeout: .now() + 120)
                 return nil
             })
         monitor.onLookupResult = { results.inputs.append(.move(Point2D(x: 0, y: 0))) }
         monitor.resendFocus()  // lookup 1, held
-        for _ in 0..<2000 where calls.withLock({ $0 }) < 1 { try? await Task.sleep(for: .milliseconds(5)) }
+        await eventually { calls.withLock { $0 } >= 1 }
         monitor.stop()  // lookup 1 is now stale
         monitor.resendFocus()  // lookup 2, held
-        for _ in 0..<2000 where calls.withLock({ $0 }) < 2 { try? await Task.sleep(for: .milliseconds(5)) }
+        await eventually { calls.withLock { $0 } >= 2 }
         first.signal()  // the stale result arrives while lookup 2 runs
-        for _ in 0..<2000 where results.inputs.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        await eventually { !results.inputs.isEmpty }
         #expect(results.inputs.count == 1)
         #expect(monitor.isLookingUp)
         second.signal()
+        monitor.stop()
+    }
+
+    /// PR #43's macos run: the lookup ran on the cooperative pool, and a blocked lookup (the window list in the
+    /// app, a held fake here) starved every task in the process until the test's 10 s holds timed out. It runs on
+    /// its own GCD queue.
+    @Test func theWindowLookupRunsOnItsOwnQueueNotTheCooperativePool() async {
+        let labels = Mutex<[String]>([])
+        let log = InputLog()
+        let monitor = InputMonitor(
+            sinks: InputMonitor.Sinks(input: { input, _ in log.inputs.append(input) }),
+            frontmost: { InputMonitor.App(pid: 4242, bundleID: "com.example.notes", name: "Notes") },
+            frontWindow: { _ in
+                let label = String(cString: __dispatch_queue_get_label(nil))
+                labels.withLock { $0.append(label) }
+                return nil
+            })
+        monitor.resendFocus()
+        await eventually { !log.inputs.isEmpty }
+        #expect(labels.withLock { $0 } == [InputMonitor.lookupQueue.label])
         monitor.stop()
     }
 
