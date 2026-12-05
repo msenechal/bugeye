@@ -58,12 +58,15 @@ Plan rulings P1–P11 are in the plan. Every later deviation is recorded here as
 
 Measured on the hosted `macos` runner (`xcode-27`, Apple Silicon VM, debug build), printed by `ExportSpeedTests`; asserted only with `BUGEYE_REQUIRE_ENCODER=1` in the timeline's Mac batch (P7).
 
-| Bar | Target | Run 47530011571 | Run 47529540880 | Run 47529057962 |
-|---|---|---|---|---|
-| 2560 × 1440 frame → 1280 × 720 preview, median of 60 | ≤ 15 ms | 10.5 ms | 12.3 ms | 11.3 ms |
-| 60 s 2560 × 1440 H.264, zoom + burned captions (test composer, P7) | ≤ 60 s | 22.1 s | 18.2 s | (source stalled) |
+| Run | Preview frame (median of 60, bar ≤ 15 ms) | 60 s export (bar ≤ 60 s) |
+|---|---|---|
+| 47529057962 | 11.3 ms | (source stalled) |
+| 47529540880 | 12.3 ms | 18.2 s |
+| 47530011571 | 10.5 ms | 22.1 s |
+| 47531765394 | 11.7 ms | 20.2 s |
+| 47539274936 | 19.4 ms | 22.7 s |
 
-Both bars are met on the runner; no Core Image fallback (X6, X10). The user's Mac numbers come from the timeline's batch.
+The export bar is met on every run. The preview bar is met on four runs of five; run 47539274936 measured 19.4 ms on the shared VM while other suites ran in parallel. No Core Image fallback now (X6, X10): the bar is asserted on the user's Mac in the timeline's batch, and a miss there is ledgered here and fixed in a `feat/wave2-export-<slug>` PR (spec §8 item 5).
 
 ## Waiting on user
 
