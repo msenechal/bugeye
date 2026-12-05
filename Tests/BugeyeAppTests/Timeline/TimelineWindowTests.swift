@@ -308,4 +308,20 @@ final class TimelineAppFixture {
         #expect(fixture.maxHooksInFlight == 1)
         controller.window.close()
     }
+
+    /// claude-review on #47: text typed but not committed is kept when the window closes.
+    @Test func typedCaptionTextIsKeptWhenTheWindowCloses() async throws {
+        let fixture = try TimelineAppFixture()
+        let item = try fixture.recording()
+        let controller = try await fixture.open(item)
+        let session = controller.session
+        session.addCaption(at: 10)
+        let id = try #require(session.selectedCaption?.id)
+        controller.chrome.draft = (id, "Typed", "")
+        controller.window.close()
+        #expect(session.document.captions.first { $0.id == id }?.text == "Typed")
+        await fixture.sessions.finish()
+        let stored = await fixture.sessions.ports.store.loadEdit(item.id)
+        #expect(stored?.captions.map(\.text) == ["Typed"])
+    }
 }

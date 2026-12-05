@@ -268,6 +268,7 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
     // MARK: NSWindowDelegate
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        chrome.commitDraft()
         if closeAllowed || !session.isExporting { return true }
         guard closeTask == nil else { return false }
         closeTask = Task { [weak self] in
@@ -283,6 +284,8 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
     }
 
     func windowWillClose(_ notification: Notification) {
+        // The caption field's text first: the close applies L19 to an empty caption (claude-review on #47).
+        chrome.commitDraft()
         endSheet()
         filmstrip.cancel()
         preview.tearDown()
