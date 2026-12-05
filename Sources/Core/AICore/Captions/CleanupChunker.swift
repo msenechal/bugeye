@@ -36,13 +36,25 @@ public enum CleanupChunker {
         return chunks
     }
 
-    /// The chunk for spans of `transcript`, its words and the vocabulary given.
+    /// Words of context read on each side of a chunk by the redactor (a spoken card number spans at most 7 words).
+    public static let redactionContext = 16
+
+    /// The chunk for spans of `transcript`, its words, the vocabulary given, and the words the redactor flags when it
+    /// reads them with `redactionContext` words on each side (final review I1).
     public static func chunk(_ spans: [CaptionSpan], transcript: SpeechTranscript, vocabulary: [String])
         -> CleanupChunk
     {
         let first = spans.first?.firstWord ?? 0
         let last = spans.last?.lastWord ?? -1
-        let words = first <= last ? transcript.words[first...last].map(\.text) : []
-        return CleanupChunk(firstWord: first, words: words, draft: spans, vocabulary: vocabulary)
+        guard first <= last else {
+            return CleanupChunk(firstWord: first, words: [], draft: spans, vocabulary: vocabulary)
+        }
+        let words = transcript.words[first...last].map(\.text)
+        let lo = max(0, first - redactionContext)
+        let hi = min(transcript.words.count - 1, last + redactionContext)
+        let flagged = TranscriptRedactor.flaggedWords(transcript.words[lo...hi].map(\.text))
+            .map { $0 + lo }.filter { (first...last).contains($0) }
+        return CleanupChunk(
+            firstWord: first, words: words, draft: spans, vocabulary: vocabulary, flagged: Set(flagged))
     }
 }
