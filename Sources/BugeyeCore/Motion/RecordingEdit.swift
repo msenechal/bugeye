@@ -191,13 +191,26 @@ public struct RecordingEdit: Hashable, Codable, Sendable {
         return kept
     }
 
-    /// Trimmed, whitespace runs collapsed to one space, at most `CaptionCue.maxCharacters` characters.
+    /// Trimmed, whitespace runs collapsed to one space, at most `CaptionCue.maxCharacters` characters. Whitespace is
+    /// found per Unicode scalar, and the cut is at the last whitespace `Character`: a combining mark after a space fuses
+    /// with it into one grapheme, and a per-`Character` split would drop it on a second pass (final review I1).
     static func captionText(_ text: String) -> String {
-        let collapsed = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        var collapsed = String.UnicodeScalarView()
+        var pendingSpace = false
+        for scalar in text.unicodeScalars {
+            if scalar.properties.isWhitespace {
+                pendingSpace = !collapsed.isEmpty
+            } else {
+                if pendingSpace { collapsed.append(" ") }
+                pendingSpace = false
+                collapsed.append(scalar)
+            }
+        }
+        let result = String(collapsed)
         let limit = CaptionCue.maxCharacters
-        guard collapsed.count > limit else { return collapsed }
-        let characters = Array(collapsed)
-        if let space = characters[...limit].lastIndex(of: " ") {
+        guard result.count > limit else { return result }
+        let characters = Array(result)
+        if let space = characters[...limit].lastIndex(where: { $0.isWhitespace }) {
             return String(characters[..<space])
         }
         return String(characters[..<limit])

@@ -329,3 +329,28 @@ extension CaptionCue.Kind {
         #expect(n.captions.count == 1)  // 0.4 − 0.1 = 0.30000000000000004, and 0.3 exactly
     }
 }
+
+/// Final review I1: whitespace followed by a combining mark fuses with the joining space into one grapheme; a second
+/// pass must not change it.
+@Suite struct RecordingEditCombiningMarkTests {
+    func normalizedTwice(_ text: String) -> (String, String) {
+        var e = RecordingEdit(
+            capture: CaptureID(), duration: 10,
+            geometry: VideoGeometry(
+                pixelSize: Size2D(width: 100, height: 100), pointSize: Size2D(width: 100, height: 100), frameRate: 30))
+        e.captions = [CaptionCue(range: MediaRange(start: 0, end: 1), text: text, kind: .manual)]
+        let once = e.normalized()
+        return (once.captions[0].text, once.normalized().captions[0].text)
+    }
+
+    @Test(arguments: [
+        "Click\n\u{0301}Save", "x\t\u{200D}y",
+        String(repeating: "a", count: 83) + "\n\u{0301}" + String(repeating: "b", count: 10),
+        "  \u{20E3}lead", "trail \u{0301}",
+    ])
+    func combiningMarksAfterWhitespaceStayIdempotent(_ text: String) {
+        let (once, twice) = normalizedTwice(text)
+        #expect(once == twice)
+        #expect(once.count <= CaptionCue.maxCharacters)
+    }
+}
