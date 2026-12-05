@@ -27,7 +27,7 @@ enum TimelineWiring {
             ports: TimelinePorts(
                 motion: Motion(), captions: captions, exporter: MediaExporter(), movieInfo: AssetMovieInfo(),
                 measurer: CoreTextMeasurer(),
-                previewSize: { PreviewComposition.renderSize(viewPixels: $0, source: $1) }, store: store,
+                previewSize: { ExportBudget.previewSize(viewPixels: $0, source: $1) }, store: store,
                 bus: context.captureEvents, documentWindows: context.documentWindows, delivery: delivery,
                 settings: context.settingsStore, home: context.home, log: log))
         let windows = TimelineWindows(

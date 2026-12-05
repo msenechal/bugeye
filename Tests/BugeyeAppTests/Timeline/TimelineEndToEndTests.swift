@@ -49,7 +49,7 @@ import Testing
             ports: TimelinePorts(
                 motion: Motion(), captions: FakeCaptionPreparer(), exporter: MediaExporter(),
                 movieInfo: AssetMovieInfo(), measurer: CoreTextMeasurer(),
-                previewSize: { PreviewComposition.renderSize(viewPixels: $0, source: $1) },
+                previewSize: { ExportBudget.previewSize(viewPixels: $0, source: $1) },
                 store: EditStore(home: dir.url.path), bus: bus, documentWindows: DocumentWindows(apply: { _ in }),
                 delivery: delivery, settings: settings, home: dir.url.path))
         return Rig(dir: dir, save: save, bus: bus, metadata: metadata, sessions: sessions, item: item)
