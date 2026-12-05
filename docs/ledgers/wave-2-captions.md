@@ -20,6 +20,9 @@ Trust this file and `git log` over memory.
 | 10 | done | 508274e | seen failing on the missing names |
 | review PR 2 | done | 7ca6ec3, f8a9546 | fresh final review of #41: 0 Critical, 2 Important (tests), 6 Minor |
 | 11–13 | done | (adapters branch) | not compiled here; `macos` run 47529559939 green on the first try |
+| review PR 3 | done | 7a53d15, 8e5bca9 | fresh final review of #48: 0 Critical, 7 Important, 7 Minor; fixes green on 8e5bca9 |
+| PR 1, amendment | merged | #38, #46 | |
+| 14–16 | done | (wiring branch) | pane, debug commands, `CaptionsWiring`, checklist; not compiled here, the `macos` job is the check |
 
 ## Rulings
 
@@ -56,6 +59,10 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (final review of #48, I6/I7 Important): the synthesizer test helper keeps the synthesizer alive, locks its sink, gives up after 30 s, requires word markers, and picks the `byteSampleOffset` unit (samples or bytes) that keeps every marker inside the file. Unverified which unit macOS 26 uses; the Mac batch's S22 check settles it.
 - Ruling (final review of #48, M5): no change; `MediaRange.duration` already clamps at 0, so a reversed run can't give negative word lengths.
 
+- Ruling (copied from the contracts ledger, K39): amendment #46 rewords `AppServicesTests` so it holds before and after the captions wiring; the wiring's own tests pin the real pipeline (`CaptionsWiringTests`). (cost if wrong: low.)
+- Ruling (task 15): debug handlers are synchronous, so `captions.state` answers the last read and starts a new one (also read once at launch); `captions.prepare` uses a fresh `CaptureID` and the movie's own duration. (cost if wrong: none; debug builds only.)
+- Ruling (task 14): the pane shows each option's note under it (radio group), and the consent alert's dismissal by any means other than `Use Claude` is `Cancel`. (cost if wrong: low.)
+
 ## Answers settled on the SDK (S13, S24)
 
 From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:
@@ -65,7 +72,7 @@ From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `
 
 ## Waiting on user
 
-Nothing yet.
+- The Mac batch (spec §8 item 4) and the manual pass (`docs/checklists/wave-2-captions.md`) on the wiring PR.
 
 ## Backlog
 
