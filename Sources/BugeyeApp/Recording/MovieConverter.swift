@@ -73,20 +73,17 @@ enum MovieConverter {
         }
     }
 
-    /// One conversion. Its AVFoundation objects are used from its own queues only; `abort()` cancels them once
-    /// they are running.
+    /// One conversion. Its AVFoundation objects are used from its own queues only. `abort()` only raises a flag:
+    /// each pump checks it before every read and stops, and `convert()` cancels the reader and writer once both
+    /// pumps have stopped. Cancelling from another thread while a pump was inside `copyNextSampleBuffer` crashed
+    /// the process (EXC_BAD_ACCESS on `convert.audio`, main f655dcd).
     private final class Job: @unchecked Sendable {
         let movie: URL
         let output: URL
         let progress: @Sendable (Double) -> Void
         /// Test seam: "<label> ended" when a pump stops, "cancelled" when the reader and writer are cancelled.
         let trace: @Sendable (String) -> Void
-        private struct State {
-            var reader: UncheckedBox<AVAssetReader>?
-            var writer: UncheckedBox<AVAssetWriter>?
-            var aborted = false
-        }
-        private let state = Mutex(State())
+        private let aborted = Mutex(false)
 
         init(
             movie: URL, output: URL, progress: @escaping @Sendable (Double) -> Void,
@@ -98,14 +95,9 @@ enum MovieConverter {
             self.trace = trace
         }
 
+        /// Stops the job at its next sample; never touches the reader or writer itself.
         func abort() {
-            let (reader, writer) = state.withLock { state in
-                state.aborted = true
-                return (state.reader, state.writer)
-            }
-            if reader != nil || writer != nil { trace("cancelled") }
-            reader?.value.cancelReading()
-            writer?.value.cancelWriting()
+            aborted.withLock { $0 = true }
         }
 
         func run() async -> MovieConverter.Outcome {
@@ -169,19 +161,9 @@ enum MovieConverter {
                 return .keptMovie(reason: writer.error?.localizedDescription ?? "couldn't write the MP4")
             }
             writer.startSession(atSourceTime: .zero)
-            // Registered only now: cancelling a writer before `add` or `startWriting` raises an Objective-C
-            // exception (review I6). An abort that came first cancels both here.
-            let readerBox = UncheckedBox(reader)
-            let writerBox = UncheckedBox(writer)
-            let abortedEarly = state.withLock { state -> Bool in
-                guard !state.aborted else { return true }
-                state.reader = readerBox
-                state.writer = writerBox
-                return false
-            }
-            if abortedEarly {
-                reader.cancelReading()
-                writer.cancelWriting()
+            // Cancelled here, never before `startWriting` (that raises an Objective-C exception, review I6).
+            if isAborted {
+                cancel(reader, writer)
                 return .keptMovie(reason: "timed out")
             }
 
@@ -200,18 +182,20 @@ enum MovieConverter {
                 if changed { progress(Double(value) / 100) }
             }
             let trace = trace
+            let stop: @Sendable () -> Bool = { [self] in self.isAborted }
             async let videoDone: Void = Self.pump(
-                videoOut, into: videoIn, label: "video", onTime: onTime, trace: trace)
+                videoOut, into: videoIn, label: "video", onTime: onTime, stop: stop, trace: trace)
             if let (mix, audioIn) = audioPair {
                 async let audioDone: Void = Self.pump(
-                    mix, into: audioIn, label: "audio", onTime: { _ in }, trace: trace)
+                    mix, into: audioIn, label: "audio", onTime: { _ in }, stop: stop, trace: trace)
                 _ = await (videoDone, audioDone)
             } else {
                 await videoDone
             }
 
+            // Both pumps have stopped: nothing else touches the reader or writer now.
             if reader.status == .failed || writer.status == .failed || isAborted {
-                if writer.status == .writing { writer.cancelWriting() }
+                cancel(reader, writer)
                 return .keptMovie(
                     reason: (reader.error ?? writer.error)?.localizedDescription ?? "the conversion stopped")
             }
@@ -222,13 +206,21 @@ enum MovieConverter {
             return .converted(output)
         }
 
-        private var isAborted: Bool { state.withLock { $0.aborted } }
+        private var isAborted: Bool { aborted.withLock { $0 } }
 
-        /// Copies samples until the output runs dry or the input refuses one; always marks the input finished,
-        /// so the other pump can't wait forever.
+        /// Only once no pump is running.
+        private func cancel(_ reader: AVAssetReader, _ writer: AVAssetWriter) {
+            trace("cancelled")
+            if reader.status == .reading { reader.cancelReading() }
+            if writer.status == .writing { writer.cancelWriting() }
+        }
+
+        /// Copies samples until the output runs dry, the input refuses one, or `stop` (an abort) says so; always marks
+        /// the input finished, so the other pump can't wait forever.
         private static func pump(
             _ output: AVAssetReaderOutput, into input: AVAssetWriterInput, label: String,
-            onTime: @escaping @Sendable (Double) -> Void, trace: @escaping @Sendable (String) -> Void
+            onTime: @escaping @Sendable (Double) -> Void, stop: @escaping @Sendable () -> Bool,
+            trace: @escaping @Sendable (String) -> Void
         ) async {
             let queue = DispatchQueue(label: "dev.msenechal.bugeye.convert.\(label)")
             let output = UncheckedBox(output)
@@ -245,6 +237,7 @@ enum MovieConverter {
                         continuation.resume()
                     }
                     while input.value.isReadyForMoreMediaData {
+                        if stop() { return finish() }
                         guard let sample = output.value.copyNextSampleBuffer() else { return finish() }
                         onTime(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
                         if !input.value.append(sample) { return finish() }
