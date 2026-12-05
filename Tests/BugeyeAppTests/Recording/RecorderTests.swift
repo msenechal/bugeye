@@ -318,27 +318,28 @@ enum Samples {
         let mp4 = dir.file("late.mp4")
         let blocked = ProgressBox()
         let release = DispatchSemaphore(value: 0)
-        let stuckAt = Mutex<ContinuousClock.Instant?>(nil)
+        // How the hold on the pump ended: released by this test after `convert` returned, or timed out first.
+        let held = Mutex<DispatchTimeoutResult?>(nil)
         // The deadline passes once the pump is stuck, whatever the runner's speed (macos runs 46127213310 and
         // 46390309855 reached a timed deadline before the first sample).
         let outcome = await MovieConverter.convert(
             mov, to: mp4, deadline: .seconds(1),
             progress: { value in
                 guard blocked.values.isEmpty else { return }
-                stuckAt.withLock { $0 = .now }
                 blocked.add(value)
-                _ = release.wait(timeout: .now() + 10)
+                let result = release.wait(timeout: .now() + 10)
+                held.withLock { $0 = result }
             },
             wait: { _ in
                 for _ in 0..<2000 where blocked.values.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
             })
-        let returned = ContinuousClock.now
         release.signal()
         #expect(outcome == .keptMovie(reason: "timed out"))
         #expect(!blocked.values.isEmpty)
-        let stuck = try #require(stuckAt.withLock { $0 })
-        // Returned while the pump was still stuck (it is held for 10 s).
-        #expect(returned - stuck < .seconds(5))
+        // Returned while the pump was still stuck: the hold ended by this test's release, not by its 10 s timeout.
+        // (A wall-clock bound here raced the scheduler under full-suite load, probe run 47523882257.)
+        for _ in 0..<300 where held.withLock({ $0 }) == nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(held.withLock { $0 } == .success)
         #expect(FileManager.default.fileExists(atPath: mov.path))
         for _ in 0..<100 where FileManager.default.fileExists(atPath: mp4.path) {
             try await Task.sleep(for: .milliseconds(50))
