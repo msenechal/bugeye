@@ -64,6 +64,14 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init()
         preview.log = log
+        let chrome = chrome
+        let content = content
+        let commitField: @MainActor () -> Void = { [weak window] in
+            chrome.commitDraft()
+            window?.makeFirstResponder(content)
+        }
+        preview.willInteract = commitField
+        lanes.willInteract = commitField
         chrome.session = session
         chrome.onExport = { [weak self] in self?.showExportSheet() }
 

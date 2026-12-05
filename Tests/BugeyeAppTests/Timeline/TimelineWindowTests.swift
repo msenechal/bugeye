@@ -260,4 +260,26 @@ final class TimelineAppFixture {
         #expect(fixture.exporter.jobs.first?.edit.trim == MediaRange(start: 0, end: 5))
         controller.window.close()
     }
+
+    /// claude-review on #47: text typed in the caption field is kept when you click a lane before pressing Return.
+    @Test func typedCaptionTextIsKeptWhenAnotherBlockIsClicked() async throws {
+        let fixture = try TimelineAppFixture()
+        let controller = try await fixture.open(try fixture.recording())
+        let session = controller.session
+        controller.window.setContentSize(NSSize(width: 1080, height: 720))
+        controller.content.layoutSubtreeIfNeeded()
+        session.addCaption(at: 10)
+        let id = try #require(session.selectedCaption?.id)
+        controller.chrome.draft = (id, "Typed", "")
+        let lanes = controller.lanes
+        let zoomLaneY = CGFloat(TimelineWindowLayout.rulerHeight + TimelineWindowLayout.videoLaneHeight) + 10
+        let point = lanes.convert(NSPoint(x: lanes.bounds.maxX - 20, y: zoomLaneY), to: nil)
+        let click = NSEvent.mouseEvent(
+            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0,
+            windowNumber: controller.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        lanes.mouseDown(with: click)
+        #expect(session.document.captions.first { $0.id == id }?.text == "Typed")
+        #expect(session.selection == nil)
+        controller.window.close()
+    }
 }

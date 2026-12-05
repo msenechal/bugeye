@@ -28,6 +28,10 @@ final class PreviewView: NSView {
     private var frameDrag: (offset: Point2D, active: Bool)?
     private var lastSeek: Double?
     private static let accent = NSColor(srgbRed: 1, green: 0.788, blue: 0.235, alpha: 1)
+    /// Runs before a click: commits the caption field (claude-review on #47).
+    var willInteract: @MainActor () -> Void = {}
+    /// Set by `tearDown`: a player item made later is dropped (claude-review on #47).
+    private var tornDown = false
     /// The `timeline` log (never caption text).
     var log: @MainActor (String) -> Void = { _ in }
 
@@ -51,6 +55,8 @@ final class PreviewView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func tearDown() {
+        tornDown = true
+        pendingComposer = nil
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         player.pause()
@@ -78,6 +84,7 @@ final class PreviewView: NSView {
     // MARK: Composer
 
     func apply(_ composer: any FrameComposing) {
+        guard !tornDown else { return }
         pendingComposer = composer
         guard !applying else { return }
         Task { await drainComposers() }
@@ -86,13 +93,14 @@ final class PreviewView: NSView {
     private func drainComposers() async {
         applying = true
         defer { applying = false }
-        while let composer = pendingComposer {
+        while !tornDown, let composer = pendingComposer {
             pendingComposer = nil
             do {
                 if let item {
                     try await hooks.update(item, composer)
                 } else {
                     let made = try await hooks.makePlayerItem(session.item.fileURL, composer)
+                    guard !tornDown else { return }
                     item = made
                     player.replaceCurrentItem(with: made)
                     seek(to: session.playhead, force: true)
@@ -173,6 +181,7 @@ final class PreviewView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        willInteract()
         let point = convert(event.locationInWindow, from: nil)
         if let rect = frameRect, rect.contains(point), let zoom = session.selectedZoom {
             let view = ZoomFrameGeometry.viewRect(of: zoom, area: session.document.geometry.pointSize)

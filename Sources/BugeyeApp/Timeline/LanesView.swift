@@ -17,6 +17,8 @@ final class LanesView: NSView {
 
     let session: TimelineSession
     let filmstrip: FilmstripLoader
+    /// Runs before any click changes the selection: commits the caption field (claude-review on #47).
+    var willInteract: @MainActor () -> Void = {}
     private(set) var layout: TimelineLayout
     private var drag: Drag?
 
@@ -249,6 +251,7 @@ final class LanesView: NSView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard let lane = lane(at: point) else { return }
+        willInteract()
         let t = layout.time(at: laneX(point))
         switch lane {
         case .ruler:
