@@ -18,8 +18,8 @@ import Testing
     struct Rig {
         let dir: TempDirectory
         let save: URL
-        let bus = CaptureEventBus()
-        let metadata = XattrMetadataStore()
+        let bus: CaptureEventBus
+        let metadata: XattrMetadataStore
         let sessions: TimelineSessions
         let item: CaptureItem
     }
