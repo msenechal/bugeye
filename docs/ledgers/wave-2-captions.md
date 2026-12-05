@@ -15,12 +15,20 @@ Trust this file and `git log` over memory.
 | 5 | done | f629ff2 | seen failing on the missing names; the keyframe count test failed on a wrong expected count (12, not 11) in the test |
 | 6 | done | 7f0e902 | seen failing; rule 5's accepted case failed on a text over 84 characters in the test |
 | 7–8 | done | 7fc8473 | seen failing on the missing names |
+| PR 1 | ready | 2abf80c | #38; `linux`, `macos`, `review` green on 2abf80c; claude-review: 1 Minor (partial-match test), fixed in a95c678 |
+| 9 | done | 013914c | seen failing on the missing names; a first draft hung the cancellation test (the harness's instant sleep ended the screen budget before the gate held), fixed in the harness |
+| 10 | done | 508274e | seen failing on the missing names |
 
 ## Rulings
 
 Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as `Ruling: <what and why> (cost if wrong: …)`.
 
 - Ruling: stacked PRs (plan table) are each opened against `main`; the later PR's diff includes the earlier one until it merges. GitHub's CI only runs on PRs to `main`, so stacking onto a branch would leave a PR without `linux`/`macos`. (cost if wrong: low; review reads a larger diff.)
+- Ruling: with Claude chosen, a Claude failure re-chunks this chunk and every later one with the on-device limits (8 spans, 120 words) before the on-device path runs; Claude's chunks (up to 120 spans) would overflow the on-device model. `.cleaning(fraction)` uses the new total. (cost if wrong: none.)
+- Ruling: a cached transcript (Redo Captions) skips screen reading (spec §7), but the vocabulary still comes from the timeline's element titles and app names, so cleanup keeps those product names. (cost if wrong: low; OCR-only terms aren't used on a redo.)
+- Ruling: a half of a `.tooLong` split that fails is raw with `.busy` when the model was busy, else `.failed`; it isn't retried (spec: "tries each half once"). A `.busy` retry that then answers `.tooLong` is split like a first answer. (cost if wrong: low.)
+- Ruling: chunks left raw because the on-device model is unavailable get no `chunk …` log line (§5.8 names no failure for them); the result line carries the outcome. A failed transcription logs `transcription failed <case>` (case name only). (cost if wrong: none.)
+- Ruling: `CaptionPipeline.claudeReason(for:)` is public so the mapping table is tested directly. (cost if wrong: none.)
 - Ruling: `VocabularyStopWords` keeps the first 200 words of the frequency list; "open", "close" and "start" fell past 200, so a capitalised `Open` on screen is a term. UI verbs as terms are harmless: `forClaude` sends them only when spoken, and spelling them as on screen is what cleanup wants. (cost if wrong: none.)
 
 ## Answers settled on the SDK (S13, S24)
