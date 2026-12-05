@@ -88,8 +88,9 @@ import Testing
             availability: .needsDownload, gate: gate, downloadingWhileHeld: .downloading(fraction: 0.425))
         let pane = model(speech: speech)
         let download = Task { await pane.downloadNow() }
-        while gate.waiting == 0 { await Task.yield() }
-        await pane.refresh()
+        // Download Now's own refresh shows the status; a second refresh here could be superseded by it (the
+        // generation check drops the older read) and leave nothing to see.
+        while pane.speech == nil { await Task.yield() }
         #expect(pane.speech == .downloading(percent: 42))
         #expect(pane.speech?.message == "Downloading… 42 %")
         gate.open()
