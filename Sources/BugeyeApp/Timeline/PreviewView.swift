@@ -87,11 +87,12 @@ final class PreviewView: NSView {
         guard !tornDown else { return }
         pendingComposer = composer
         guard !applying else { return }
+        // Set before the task starts, so a second apply can't start a second drain (claude-review on #47).
+        applying = true
         Task { await drainComposers() }
     }
 
     private func drainComposers() async {
-        applying = true
         defer { applying = false }
         while !tornDown, let composer = pendingComposer {
             pendingComposer = nil

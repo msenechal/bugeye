@@ -31,6 +31,9 @@ final class TimelineAppFixture {
     var sessions: TimelineSessions!
     var windows: TimelineWindows!
     var composersApplied = 0
+    /// Hook calls running at once, and the most seen (claude-review on #47: never more than one).
+    var hooksInFlight = 0
+    var maxHooksInFlight = 0
 
     init(exporter: FakeMediaExporter = FakeMediaExporter()) throws {
         _ = NSApplication.shared
@@ -52,11 +55,19 @@ final class TimelineAppFixture {
                 delivery: delivery, settings: settings, home: dir.url.path, autosaveDelay: .milliseconds(20)))
         let hooks = PreviewHooks(
             makePlayerItem: { [unowned self] source, _ in
-                composersApplied += 1
+                await hookCall()
                 return AVPlayerItem(url: source)
             },
-            update: { [unowned self] _, _ in composersApplied += 1 })
+            update: { [unowned self] _, _ in await hookCall() })
         windows = TimelineWindows(sessions: sessions, hooks: hooks, log: { _ in })
+    }
+
+    private func hookCall() async {
+        hooksInFlight += 1
+        maxHooksInFlight = max(maxHooksInFlight, hooksInFlight)
+        try? await Task.sleep(for: .milliseconds(20))
+        hooksInFlight -= 1
+        composersApplied += 1
     }
 
     func recording() throws -> CaptureItem {
@@ -281,6 +292,20 @@ final class TimelineAppFixture {
         lanes.mouseDown(with: click)
         #expect(session.document.captions.first { $0.id == id }?.text == "Typed")
         #expect(session.selection == nil)
+        controller.window.close()
+    }
+
+    /// claude-review on #47: composers applied in a burst never run the preview hooks concurrently.
+    @Test func previewHooksRunOneAtATime() async throws {
+        let fixture = try TimelineAppFixture()
+        let controller = try await fixture.open(try fixture.recording())
+        let composer = FakeFrameComposer(outputSize: Size2D(width: 100, height: 60))
+        for _ in 0..<5 { controller.preview.apply(composer) }
+        try await Task.sleep(for: .milliseconds(10))
+        for _ in 0..<5 { controller.preview.apply(composer) }
+        _ = await TimelineAppFixture.eventually { fixture.hooksInFlight == 0 && fixture.composersApplied >= 2 }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(fixture.maxHooksInFlight == 1)
         controller.window.close()
     }
 }
