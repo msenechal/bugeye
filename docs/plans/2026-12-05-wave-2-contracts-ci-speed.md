@@ -52,3 +52,15 @@ checks). R10 (no CI on drafts) and W6 (same-repository condition) stay. No epic 
    `macos` checks.
 8. Draft PR, mark ready, green; merge `main`; run the final configuration at least 3 times; report median and
    worst against the baseline.
+
+## Outcome
+
+Measurements and rulings are in the ledger (`docs/ledgers/wave-2-contracts.md`, "Contract amendments"). Kept:
+tasks 2–5 and 7. Measured and rejected: splitting `macos` into two jobs, `swift test --parallel`, and caching
+SwiftPM's user cache. Until this merges and `main` saves the first cache, pull request runs build from scratch
+(about 5 min instead of 6.3).
+
+Slow by design, for their owners (not edited here):
+- export: `ExportSpeedTests.aSixtySecond2560x1440ExportWithZoomAndCaptions` takes ~42 s on every `macos` run
+  (21 s writing a 60 s 2560 × 1440 source, 21 s exporting it) and asserts nothing on hosted CI. It is the slowest
+  test of the `BugeyeAppTests` run (the next is ~15 s), so it alone sets ~27 s of the job.
