@@ -18,7 +18,13 @@ Trust this file and `git log` over memory. Contract amendments after the merge (
 | 11–12 | done | 1edf01a | fakes and `ProbeOverride`; seen failing on the missing names |
 | 13 | done | 9af68c0 | 28 new self-test cases, 11 seen failing before the script changed |
 | 14–15 | done | e15f502 | A3, A4: not compiled here, the macOS job is the check |
-| A7 xattr | done | (next) | real-xattr A7 test in `MacAdaptersTests` (spec §7 puts A7 on macOS CI); not compiled here |
+| A7 xattr | done | dfa2122 | real-xattr A7 test in `MacAdaptersTests` (spec §7 puts A7 on macOS CI); not compiled here |
+
+| CI | re-run | dfa2122 | the ready-for-review runs were cancelled by the same push's skipped draft runs (one concurrency group); re-ran 47522642360, 47522642481, 47522642402. claude-review: no findings |
+| review | done | (see rulings) | fresh final review: 0 Critical, 2 Important, 7 Minor |
+| I1 | done | 8c086d7 | combining mark after whitespace broke idempotence; test failed first (3 of 5 cases) |
+| I2 | done | e27918c | restore-on-failure on real xattrs; not compiled here, the macos job runs it |
+| M2, M5 | done | 6e47dd7 | ownership self-test failed first (3 cases); M5's test passed at once (it pins correct code) |
 
 ## Rulings
 
@@ -34,6 +40,12 @@ Plan rulings P1–P10 are in the plan. Every later deviation is recorded here as
 - Ruling: A7's tests run on Linux against `FakeFileMetadataStore` (inode-keyed, so moves and cross-volume copies behave), and `Tests/MacAdaptersTests/CaptureFileWriterXattrTests.swift` repeats the core case on real xattrs with `XattrMetadataStore`, same volume and simulated cross-volume, as spec §7 asks. (cost if wrong: none.)
 - Ruling: `FakeMotionEngine.Call`, `FakeSpeechTranscriber.Call` and the fakes' recorded fields (`calls`, `times`, `requests`, `jobs`) are the fakes' own API, not named by the spec. (cost if wrong: none; epics may extend their fakes' records with an amendment.)
 - Ruling: CI state at the time of marking ready: `main` (`f655dcd`) is red on `macos` (BugeyeAppTests signal 11 after its tests pass; PR #34 fixes it). Per N15 nothing merges until `main` is green; if this PR's `macos` job hits the same signal-11 crash, it is that bug, noted here and on the PR, not chased. (cost if wrong: none.)
+
+- Ruling (final review I1, Important): `captionText` collapses whitespace per Unicode scalar and cuts long text at the last whitespace `Character`. Splitting per `Character` dropped a combining mark that fused with the joining space on the second pass, breaking N4's idempotence. (cost if wrong: none.)
+- Ruling (final review I2, Important): A7's restore-on-failure also runs on real xattrs (`CaptureFileWriterXattrTests.onFailureTheSourceIsRestored`). (cost if wrong: none.)
+- Ruling (final review M2): spec §6 says a Wave 2 epic's path "fails on any branch but that epic's". `ownership.sh` now also checks non-epic branches (amendments, the wave-closing PR, `fix/…`, `claude/…`) for Wave 2 epic paths; only `feat/wave2-contracts` itself, which creates them, is exempt. The `feat/wave2-contracts` prefix now matches only exactly or with `-`. Wave 1's rule for non-epic branches is otherwise unchanged. (cost if wrong: low; a cross-cutting fix branch touching an epic folder must now be that epic's branch or an amendment that stays out of it.)
+- Ruling (final review M3): in `normalized()`, "the previous one" is the last segment or cue kept, not the previous one in sorted order: a segment pushed too short and dropped doesn't push the next one (tested by `aSegmentPushedTooShortIsDroppedAndTheNextComparesWithTheLastKept`). (cost if wrong: low; the alternative differs only when a pushed item is dropped.)
+- Ruling (final review M1, M4, M6, M7): kept as is and moved to `docs/backlog.md` (this PR is contract, so it may write the backlog). (cost if wrong: low.)
 
 ## Waiting on user
 
