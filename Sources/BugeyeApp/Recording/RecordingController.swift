@@ -90,6 +90,9 @@ final class RecordingController {
         /// How long Stop (the stream's stop and the movie's finish) and the first-frame preview may take before
         /// the take is ended without them, so ⌘Q never waits forever (backlog M6, PR #23 review I3).
         var stopDeadline: Duration = .seconds(10)
+        /// Seconds between countdown digits (1 in the app). Tests that send `countdownTick` themselves pass a
+        /// long interval, so the real timer can't also tick while a busy runner stretches their waits.
+        var countdownInterval: TimeInterval = 1
     }
 
     /// What the timeline gets, in order: one consumer per timeline (PR #22 review, outside the PR).
@@ -444,7 +447,7 @@ final class RecordingController {
         guard let s = flow.state.session, let target = currentTarget, let frame = frame(of: target) else { return }
         deps.surfaces.showCountdown(digit, in: frame)
         guard countdownTimer == nil else { return }
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: deps.countdownInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.send(.countdownTick(s)) }
         }
         RunLoop.main.add(timer, forMode: .common)
