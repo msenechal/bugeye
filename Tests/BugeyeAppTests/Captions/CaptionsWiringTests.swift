@@ -37,7 +37,7 @@ import Testing
         #if DEBUG
             #expect(context.debugCommands.handler(for: "captions.result")?("") == "none")
             #expect(
-                context.debugCommands.handler(for: "captions.state")?("")?.hasPrefix("{\"cleanup\":\"onDevice\"")
+                context.debugCommands.handler(for: "captions.state")?("").hasPrefix("{\"cleanup\":\"onDevice\"")
                     == true)
             #expect(context.debugCommands.duplicates.isEmpty)
         #endif
