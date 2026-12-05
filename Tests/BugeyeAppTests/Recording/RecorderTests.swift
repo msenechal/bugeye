@@ -55,6 +55,43 @@ enum Samples {
         return sample!
     }
 
+    /// One AAC packet: compressed audio, which an encoding writer input refuses with an Objective-C exception.
+    static func compressedAudio(host: Double) -> CMSampleBuffer {
+        var asbd = AudioStreamBasicDescription(
+            mSampleRate: 48_000, mFormatID: kAudioFormatMPEG4AAC, mFormatFlags: 0, mBytesPerPacket: 0,
+            mFramesPerPacket: 1024, mBytesPerFrame: 0, mChannelsPerFrame: 2, mBitsPerChannel: 0, mReserved: 0)
+        var format: CMAudioFormatDescription?
+        CMAudioFormatDescriptionCreate(
+            allocator: nil, asbd: &asbd, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil,
+            extensions: nil, formatDescriptionOut: &format)
+        let size = 64
+        var block: CMBlockBuffer?
+        CMBlockBufferCreateWithMemoryBlock(
+            allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil, customBlockSource: nil,
+            offsetToData: 0, dataLength: size, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+        CMBlockBufferFillDataBytes(with: 0, blockBuffer: block!, offsetIntoDestination: 0, dataLength: size)
+        var packet = AudioStreamPacketDescription(mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: 64)
+        var sample: CMSampleBuffer?
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: nil, dataBuffer: block!, formatDescription: format!, sampleCount: 1,
+            presentationTimeStamp: CMTime(seconds: host, preferredTimescale: 48_000), packetDescriptions: &packet,
+            sampleBufferOut: &sample)
+        return sample!
+    }
+
+    /// An empty buffer with no format, as a stream can deliver around a start or stop.
+    static func formatlessAudio(host: Double) -> CMSampleBuffer {
+        var timing = CMSampleTimingInfo(
+            duration: .invalid, presentationTimeStamp: CMTime(seconds: host, preferredTimescale: 48_000),
+            decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        CMSampleBufferCreate(
+            allocator: nil, dataBuffer: nil, dataReady: true, makeDataReadyCallback: nil, refcon: nil,
+            formatDescription: nil, sampleCount: 0, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+            sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sample)
+        return sample!
+    }
+
     /// A frame carrying the status ScreenCaptureKit attaches.
     static func frame(host: Double, _ status: SCFrameStatus) -> CMSampleBuffer {
         let sample = video(host: host)
@@ -132,6 +169,30 @@ enum Samples {
         let primaries = CMFormatDescriptionGetExtension(
             format, extensionKey: kCMFormatDescriptionExtension_ColorPrimaries)
         #expect((primaries as? String) == (kCMFormatDescriptionColorPrimaries_ITU_R_709_2 as String))
+    }
+
+    /// main 950a55a: a microphone buffer that wasn't linear PCM reached the AAC input, and
+    /// `-[AVAssetWriterInput appendSampleBuffer:]` raised "Input buffer must be in an uncompressed format", killing the
+    /// process. Only ready, uncompressed PCM audio may reach an encoding input; anything else is dropped and counted.
+    @Test func audioThatIsNotPCMIsDroppedNotAppended() async throws {
+        let dir = try TempDirectory()
+        defer { dir.remove() }
+        let url = dir.file("a.mov")
+        let writer = try Samples.writer(url, audioSources: 1)
+        writer.arm()
+        writer.appendVideo(Samples.video(host: 100), host: 100)
+        writer.appendAudio(Samples.compressedAudio(host: 100.01), source: 0, host: 100.01)
+        writer.appendAudio(Samples.formatlessAudio(host: 100.02), source: 0, host: 100.02)
+        #expect(writer.droppedSamples == 2)
+        Samples.feed(writer, from: 100.04, seconds: 0.5, audioSources: 1)
+        #expect(writer.droppedSamples == 2)
+        let result = try await writer.finish(at: 100.6)
+        guard case .movie = result else {
+            Issue.record("no movie: \(result)")
+            return
+        }
+        let tracks = try await AVURLAsset(url: url).loadTracks(withMediaType: .audio)
+        #expect(tracks.count == 1)
     }
 
     /// The video samples' presentation times, in seconds.
@@ -257,27 +318,28 @@ enum Samples {
         let mp4 = dir.file("late.mp4")
         let blocked = ProgressBox()
         let release = DispatchSemaphore(value: 0)
-        let stuckAt = Mutex<ContinuousClock.Instant?>(nil)
+        // How the hold on the pump ended: released by this test after `convert` returned, or timed out first.
+        let held = Mutex<DispatchTimeoutResult?>(nil)
         // The deadline passes once the pump is stuck, whatever the runner's speed (macos runs 46127213310 and
         // 46390309855 reached a timed deadline before the first sample).
         let outcome = await MovieConverter.convert(
             mov, to: mp4, deadline: .seconds(1),
             progress: { value in
                 guard blocked.values.isEmpty else { return }
-                stuckAt.withLock { $0 = .now }
                 blocked.add(value)
-                _ = release.wait(timeout: .now() + 10)
+                let result = release.wait(timeout: .now() + 10)
+                held.withLock { $0 = result }
             },
             wait: { _ in
                 for _ in 0..<2000 where blocked.values.isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
             })
-        let returned = ContinuousClock.now
         release.signal()
         #expect(outcome == .keptMovie(reason: "timed out"))
         #expect(!blocked.values.isEmpty)
-        let stuck = try #require(stuckAt.withLock { $0 })
-        // Returned while the pump was still stuck (it is held for 10 s).
-        #expect(returned - stuck < .seconds(5))
+        // Returned while the pump was still stuck: the hold ended by this test's release, not by its 10 s timeout.
+        // (A wall-clock bound here raced the scheduler under full-suite load, probe run 47523882257.)
+        for _ in 0..<300 where held.withLock({ $0 }) == nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(held.withLock { $0 } == .success)
         #expect(FileManager.default.fileExists(atPath: mov.path))
         for _ in 0..<100 where FileManager.default.fileExists(atPath: mp4.path) {
             try await Task.sleep(for: .milliseconds(50))
