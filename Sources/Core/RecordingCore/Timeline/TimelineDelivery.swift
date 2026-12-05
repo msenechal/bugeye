@@ -45,7 +45,12 @@ public final class TimelineDelivery {
     /// Even the temp folder refused the file: the window shows `Couldn't export` / `description`.
     public struct Failure: Error, Hashable, Sendable {
         public let description: String
-        public init(description: String) { self.description = description }
+        /// The task was cancelled while the file was being moved: nothing was delivered and no alert is due.
+        public let isCancelled: Bool
+        public init(description: String, isCancelled: Bool = false) {
+            self.description = description
+            self.isCancelled = isCancelled
+        }
     }
 
     private let ports: Ports
@@ -83,6 +88,16 @@ public final class TimelineDelivery {
         switch placed {
         case .success(let value): destination = value
         case .failure(let failure): throw failure
+        }
+        // A cancel that landed during the move delivers nothing (§5.5, §5.9; claude-review on #44).
+        if Task.isCancelled {
+            let placedURL = destination.url
+            let sidecar = output.sidecar
+            await Task.detached {
+                try? FileManager.default.removeItem(at: placedURL)
+                if let sidecar { try? FileManager.default.removeItem(at: sidecar) }
+            }.value
+            throw Failure(description: "", isCancelled: true)
         }
 
         if destination.folderFailed {
