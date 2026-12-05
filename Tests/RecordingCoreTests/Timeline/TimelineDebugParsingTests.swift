@@ -58,3 +58,23 @@ import Testing
         #expect(first["saveFailed"] as? Bool == false)
     }
 }
+
+@MainActor @Suite struct TimelineSessionsLookupTests {
+    @Test func lastAndNamedRecordingsFollowTheBus() async throws {
+        let fixture = try TimelineFixture()
+        #expect(fixture.sessions.lastRecording == nil)
+        let first = try fixture.recording(name: "A.mp4")
+        let second = try fixture.recording(name: "B.mp4")
+        #expect(fixture.sessions.lastRecording?.id == second.id)
+        #expect(fixture.sessions.recording(named: "A.mp4")?.id == first.id)
+        fixture.bus.publish(CaptureEvent(change: .deleted, item: second, origin: "quickAccess"))
+        #expect(fixture.sessions.lastRecording?.id == first.id)
+        #expect(fixture.sessions.recording(named: "B.mp4") == nil)
+        var moved = first
+        moved.fileURL = fixture.save.appendingPathComponent("C.mp4")
+        fixture.bus.publish(CaptureEvent(change: .moved, item: moved, previousURL: first.fileURL, origin: "editor"))
+        #expect(fixture.sessions.recording(named: "C.mp4")?.id == first.id)
+        let session = try #require(await fixture.open(moved))
+        #expect(fixture.sessions.session(named: "C.mp4") === session)
+    }
+}

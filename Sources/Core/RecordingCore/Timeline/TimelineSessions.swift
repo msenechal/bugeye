@@ -19,6 +19,8 @@ public final class TimelineSessions {
     private var order: [CaptureID] = []
     private var opening: [CaptureID: Task<Void, Never>] = [:]
     private var subscription: CaptureSubscription?
+    /// Recordings in the order they were created, for the debug commands' `last` and file names.
+    private var recordings: [CaptureID] = []
     /// `timeline.lastExport`: `running`, the delivered file name, or `error: <description>`.
     public private(set) var lastExport: String?
     /// Load failures by file name, for `timeline.state` (L27).
@@ -91,10 +93,14 @@ public final class TimelineSessions {
 
     private func handle(_ event: CaptureEvent) {
         switch event.change {
+        case .created where event.item.kind == .recording:
+            recordings.removeAll { $0 == event.item.id }
+            recordings.append(event.item.id)
         case .moved, .saved:
             sessions[event.item.id]?.fileChanged(event.item)
         case .deleted where event.item.kind == .recording:
             let id = event.item.id
+            recordings.removeAll { $0 == id }
             ports.store.markDeleted(id)
             opening[id]?.cancel()
             quickGif.cancel(id)
@@ -102,6 +108,23 @@ public final class TimelineSessions {
         default:
             break
         }
+    }
+
+    // MARK: Lookup (debug commands)
+
+    /// The newest recording still known to the bus.
+    public var lastRecording: CaptureItem? {
+        recordings.reversed().lazy.compactMap { self.ports.bus.item($0) }.first
+    }
+
+    /// The newest known recording with this file name.
+    public func recording(named name: String) -> CaptureItem? {
+        recordings.reversed().lazy.compactMap { self.ports.bus.item($0) }.first { $0.fileURL.lastPathComponent == name }
+    }
+
+    /// The open window on a file of this name.
+    public func session(named name: String) -> TimelineSession? {
+        openSessions.first { $0.fileName == name }
     }
 
     // MARK: Quitting (§5.5, §5.9)
