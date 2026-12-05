@@ -100,7 +100,7 @@ import Testing
     }
 
     private func settle(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<1000 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+        await eventually(condition)
     }
 
     @Test func theRecordingHotkeyOpensCapturesSelectorWithTheRecordingHintAndEscEndsSetUp() async throws {
