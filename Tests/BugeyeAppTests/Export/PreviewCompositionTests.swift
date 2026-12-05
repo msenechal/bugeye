@@ -3,6 +3,7 @@ import BugeyeCore
 import BugeyeTestSupport
 import CoreVideo
 import Foundation
+import RecordingCore
 import Testing
 
 @testable import BugeyeApp
