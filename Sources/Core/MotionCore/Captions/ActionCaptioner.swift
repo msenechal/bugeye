@@ -18,35 +18,37 @@ public enum ActionCaptioner {
         struct Draft {
             var start: Double
             var end: Double
-            var base: String
             var text: String
             var lastEvent: Double
+            /// Goes up at each focus line naming another app; the first kept cue of an epoch names the app.
+            var epoch: Int
+            var appName: String?
         }
         var drafts: [Draft] = []
         var appName: String?
         var lastApp: String?
-        var suffixPending = true
+        var epoch = 0
         for line in lines {
             let t = Double(line.t) / 1000
-            var base: String?
+            var text: String?
             switch line.event {
             case .focus(let app, let name, _, _):
                 if app != lastApp {
-                    suffixPending = true
+                    epoch += 1
                     lastApp = app
                 }
                 appName = name
                 continue
             case .down(let id, let button, _, let clicks):
-                base = clickText(
+                text = clickText(
                     button: button, clicks: clicks, element: elements[id], withheld: withheld.contains(id))
             case .key(let key):
                 guard key.modifiers.contains(.cmd) || key.modifiers.contains(.ctrl) else { continue }
-                base = "Press " + KeyGlyphs.label(key)
+                text = "Press " + KeyGlyphs.label(key)
             default: continue
             }
-            guard let base, t >= 0, t <= duration else { continue }
-            if var last = drafts.last, last.base == base, !suffixPending,
+            guard let text, t >= 0, t <= duration else { continue }
+            if var last = drafts.last, last.text == text, last.epoch == epoch,
                 t - last.lastEvent <= CaptionRules.actionRepeat
             {
                 last.end = t + CaptionRules.actionExtend
@@ -54,22 +56,25 @@ public enum ActionCaptioner {
                 drafts[drafts.count - 1] = last
                 continue
             }
-            var text = base
-            if suffixPending, let appName {
-                let suffixed = base + " in " + appName
-                if suffixed.count <= CaptionCue.maxCharacters { text = suffixed }
-            }
-            suffixPending = false
             let start = max(t - CaptionRules.actionLead, 0)
             drafts.append(
-                Draft(start: start, end: start + CaptionRules.actionShow, base: base, text: text, lastEvent: t))
+                Draft(
+                    start: start, end: start + CaptionRules.actionShow, text: text, lastEvent: t, epoch: epoch,
+                    appName: appName))
         }
         var cues: [CaptionCue] = []
+        var namedEpochs: Set<Int> = []
         for (i, draft) in drafts.enumerated() {
             var end = min(draft.end, duration)
             if i + 1 < drafts.count { end = min(end, drafts[i + 1].start - CaptionRules.gap) }
             guard end - draft.start >= CaptionRules.actionMinimum - 1e-9 else { continue }
-            cues.append(CaptionCue(range: MediaRange(start: draft.start, end: end), text: draft.text, kind: .action))
+            var text = draft.text
+            // The first kept caption, and the first kept after an app change, names the app (final review I2).
+            if namedEpochs.insert(draft.epoch).inserted, let name = draft.appName {
+                let suffixed = text + " in " + name
+                if suffixed.count <= CaptionCue.maxCharacters { text = suffixed }
+            }
+            cues.append(CaptionCue(range: MediaRange(start: draft.start, end: end), text: text, kind: .action))
         }
         return cues
     }

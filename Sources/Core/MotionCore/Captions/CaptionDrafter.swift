@@ -38,8 +38,21 @@ public enum CaptionDrafter {
 
 /// Whitespace handling shared by the caption code.
 enum CaptionText {
-    /// Trimmed; runs of whitespace (newlines included) become one space.
+    /// Trimmed; runs of whitespace (newlines included) become one space. Per Unicode scalar, so a combining mark
+    /// after a space (one `Character` that `isWhitespace` accepts) is kept, as `RecordingEdit.captionText` does
+    /// (final review M1).
     static func normalised(_ text: String) -> String {
-        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        var out = String.UnicodeScalarView()
+        var pendingSpace = false
+        for scalar in text.unicodeScalars {
+            if scalar.properties.isWhitespace {
+                pendingSpace = !out.isEmpty
+            } else {
+                if pendingSpace { out.append(" ") }
+                pendingSpace = false
+                out.append(scalar)
+            }
+        }
+        return String(out)
     }
 }
