@@ -64,6 +64,12 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
             let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Self.english)
         else { throw .unsupported }
         if Task.isCancelled { throw .cancelled }
+        // No audio is an empty transcript at once, before any download (S11; final review of #48, I2).
+        switch await MovieAudioReader.audio(in: movie) {
+        case .none: return SpeechTranscript(words: [])
+        case .unreadable: throw .failed("unreadable")
+        case .present: break
+        }
         let probe = Self.makeTranscriber(locale)
         let needsAssets: Bool
         do {
@@ -76,7 +82,6 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
             try await awaitDownload(locale: locale, progress: progress)
         }
         if Task.isCancelled { throw .cancelled }
-        guard await MovieAudioReader.hasAudio(movie) else { return SpeechTranscript(words: []) }
         let duration = (try? await AVURLAsset(url: movie).load(.duration).seconds) ?? 0
         let deadline = max(120, 2 * (duration.isFinite ? duration : 0))
         let started = ContinuousClock.now
@@ -103,7 +108,9 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
         func set() { value.withLock { $0 = true } }
     }
 
-    /// Feeds the movie's audio to a `SpeechAnalyzer` and collects the final results' runs.
+    /// Feeds the movie's audio to a `SpeechAnalyzer` and collects the final results' runs. Every way out finishes the
+    /// analyzer and stops the feeder and the collector (final review of #48, I3); a deadline reads as `timeout` and a
+    /// reader failure as `recognition`, never as a short transcript (I1, I4).
     private static func recognize(
         movie: URL, locale: Locale, vocabulary: [String], duration: Double, deadline: Double,
         progress: @escaping @Sendable (CaptionStage) -> Void
@@ -119,6 +126,7 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
             try? await analyzer.setContext(context)
         }
         let timedOut = Flag()
+        let readFailed = Flag()
         let collector = Task { () throws -> [SpeechRun] in
             var runs: [SpeechRun] = []
             for try await result in transcriber.results where result.isFinal {
@@ -133,8 +141,12 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
         let (inputs, builder) = AsyncStream<AnalyzerInput>.makeStream()
         let feeder = Task.detached {
             defer { builder.finish() }
-            _ = try? await MovieAudioReader.read(movie, format: format) { buffer in
-                builder.yield(AnalyzerInput(buffer: buffer))
+            do {
+                _ = try await MovieAudioReader.read(movie, format: format) { buffer in
+                    builder.yield(AnalyzerInput(buffer: buffer))
+                }
+            } catch {
+                readFailed.set()
             }
         }
         let timer = Task {
@@ -146,24 +158,32 @@ public final class AppleSpeechTranscriber: SpeechTranscribing {
         defer {
             timer.cancel()
             feeder.cancel()
-        }
-        return try await withTaskCancellationHandler {
-            progress(.transcribing(fraction: 0))
-            let last = try await analyzer.analyzeSequence(inputs)
-            if timedOut.isSet { throw SpeechFailure.failed("timeout") }
-            if Task.isCancelled { throw SpeechFailure.cancelled }
-            if let last {
-                try await analyzer.finalizeAndFinish(through: last)
-            } else {
-                await analyzer.cancelAndFinishNow()
-            }
-            let runs = try await collector.value
-            if timedOut.isSet { throw SpeechFailure.failed("timeout") }
-            return runs
-        } onCancel: {
-            feeder.cancel()
             collector.cancel()
-            Task { await analyzer.cancelAndFinishNow() }
+        }
+        do {
+            return try await withTaskCancellationHandler {
+                progress(.transcribing(fraction: 0))
+                let last = try await analyzer.analyzeSequence(inputs)
+                if timedOut.isSet { throw SpeechFailure.failed("timeout") }
+                if Task.isCancelled { throw SpeechFailure.cancelled }
+                if readFailed.isSet { throw SpeechFailure.failed("recognition") }
+                if let last {
+                    try await analyzer.finalizeAndFinish(through: last)
+                } else {
+                    await analyzer.cancelAndFinishNow()
+                }
+                let runs = try await collector.value
+                if timedOut.isSet { throw SpeechFailure.failed("timeout") }
+                return runs
+            } onCancel: {
+                feeder.cancel()
+                collector.cancel()
+                Task { await analyzer.cancelAndFinishNow() }
+            }
+        } catch {
+            await analyzer.cancelAndFinishNow()
+            if timedOut.isSet { throw SpeechFailure.failed("timeout") }
+            throw error
         }
     }
 

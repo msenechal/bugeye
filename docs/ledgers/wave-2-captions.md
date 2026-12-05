@@ -49,6 +49,13 @@ Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as
 - Ruling (task 13): the macOS tests reuse the OCR epic's `VisionCapability` and `DrawnText` (same test target) rather than copying them. The tone fixture is written with `AVAssetWriter` as AAC in an `.m4a`. (cost if wrong: none.)
 - Ruling (S13, S24): first compiled on the `macos` job (run 47529559939, `xcode-27`) with no change: `SpeechTranscriber.isAvailable`, `supportedLocale(equivalentTo:)`, `installedLocales`, `AssetInventory.assetInstallationRequest(supporting:)`, `SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith:)`, `analyzeSequence`, `finalizeAndFinish(through:)`, `cancelAndFinishNow()`, `AnalysisContext.contextualStrings[.general]` with `analyzer.setContext(_:)`, the `audioTimeRange`/`transcriptionConfidence` attributes (settable on a hand-built `AttributedString`), `SystemLanguageModel.Availability` with `appleIntelligenceNotEnabled`/`deviceNotEligible`/`modelNotReady`, `supportsLocale(_:)`, and `GenerationError.exceededContextWindowSize`/`rateLimited`/`concurrentRequests`/`guardrailViolation` all exist as the spec assumed. So contextual strings do reach the recogniser (S24); whether they change spelling is the Mac batch's `recordsWhetherVocabularyChangesSpelling`. (cost if wrong: none.)
 
+- Ruling (final review of #48 and claude-review, I1 Important): an audio-reader failure was swallowed and gave a short transcript; it now fails the transcription as `failed("recognition")`. A file AVFoundation can't open is `unreadable` (`failed("unreadable")`), not "no audio" (M4). Test `anUnreadableFileIsNotSilent` (macOS, not compiled here).
+- Ruling (final review of #48, I2 Important): the no-audio check runs before the asset check and any download, so a silent recording never downloads the model (S11 "at once"); its test now runs wherever speech exists, installed or not.
+- Ruling (final review of #48, I3/I4 Important, and claude-review Minor): every exit from recognition finishes the analyzer and cancels the feeder, collector and timer; a deadline reads as `failed("timeout")` even when `cancelAndFinishNow()` makes `analyzeSequence` throw.
+- Ruling (final review of #48, I5 Important, and claude-review Minor): the on-device 30 s bound is a race of the model task against a timer through a once-only continuation; the model task is cancelled and abandoned, so a call that ignores cancellation can't hold the pipeline. Test `theTimeoutHoldsAgainstAStuckCall`.
+- Ruling (final review of #48, I6/I7 Important): the synthesizer test helper keeps the synthesizer alive, locks its sink, gives up after 30 s, requires word markers, and picks the `byteSampleOffset` unit (samples or bytes) that keeps every marker inside the file. Unverified which unit macOS 26 uses; the Mac batch's S22 check settles it.
+- Ruling (final review of #48, M5): no change; `MediaRange.duration` already clamps at 0, so a reversed run can't give negative word lengths.
+
 ## Answers settled on the SDK (S13, S24)
 
 From the `macos` job, run 47529559939 (`xcode-27`, hosted runner), test output `captions-sdk:`:
@@ -68,4 +75,8 @@ Nothing yet.
 - (#41 review M1) Cancelling while reading the screen isn't timed: a regression that waited for the 15 s budget would still pass.
 - (#41 review M2) Cancelling during the 2 s busy-retry wait, and the loop-top cancellation check, have no tests.
 - (#41 review M3) The pane model's generation check has no test (needs a fake whose availability can be held).
+- (#48 review M1) `AnalyzerInput(buffer:)` carries no start time; an audio track that starts after the video would shift word times. Pass `bufferStartTime:` if the Mac batch's timing check shows an offset.
+- (#48 review M2, claude-review) The analyzer's input stream is unbounded: the reader can run ahead of recognition (about 230 MB per hour at 16 kHz Float32). Add backpressure if long recordings show memory pressure.
+- (#48 review M3) A stalled model download has no deadline of its own; cancelling the preparation stops the wait.
+- (#48 review M6) The S22 test transcribes a `.caf`, not a movie; the movie path is the tone test's.
 - (#38 review M6) Ranking ties sort case-sensitively (`Zebra` before `apple`).

@@ -11,10 +11,15 @@ public enum MovieAudioReader {
         public var reason: String
     }
 
-    /// Whether the movie has an audio track.
-    public static func hasAudio(_ movie: URL) async -> Bool {
-        let tracks = try? await AVURLAsset(url: movie).loadTracks(withMediaType: .audio)
-        return !(tracks ?? []).isEmpty
+    public enum AudioState: Hashable, Sendable { case present, none, unreadable }
+
+    /// Whether the movie has an audio track; a file that can't be opened is `unreadable`, not silent (final review
+    /// of #48, M4).
+    public static func audio(in movie: URL) async -> AudioState {
+        guard let tracks = try? await AVURLAsset(url: movie).loadTracks(withMediaType: .audio) else {
+            return .unreadable
+        }
+        return tracks.isEmpty ? .none : .present
     }
 
     /// The output settings that make `AVAssetReader` decode into `format`.

@@ -24,6 +24,26 @@ import Testing
         #expect(OnDeviceCaptionCleaner.failure(CancellationError()) == .failed)
     }
 
+    /// Final review of #48, I5: a model call that ignores cancellation doesn't hold `clean` past the timeout.
+    @Test func theTimeoutHoldsAgainstAStuckCall() async {
+        let stuck = Task { () -> Result<[CaptionSpan], CleanupFailure> in
+            // Ignores cancellation for 5 s.
+            let end = ContinuousClock.now + .seconds(5)
+            while ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+            return .success([])
+        }
+        let started = ContinuousClock.now
+        let outcome = await OnDeviceCaptionCleaner.race(stuck, timeout: .milliseconds(100))
+        #expect(ContinuousClock.now - started < .seconds(2))
+        #expect(outcome == .failure(.failed))
+        let quick = Task { () -> Result<[CaptionSpan], CleanupFailure> in
+            .success([CaptionSpan(firstWord: 0, lastWord: 0, text: "Hi")])
+        }
+        #expect(
+            await OnDeviceCaptionCleaner.race(quick, timeout: .seconds(5))
+                == .success([CaptionSpan(firstWord: 0, lastWord: 0, text: "Hi")]))
+    }
+
     /// Prints this machine's answer for the ledger (S13).
     @Test func reportsTheSDKsAnswer() async {
         let cleaner = OnDeviceCaptionCleaner(instructions: "", message: { _ in "" })
