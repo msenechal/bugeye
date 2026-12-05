@@ -281,7 +281,7 @@ struct MediaExporter: MediaExporting {
         let wait: @Sendable () async -> Void
     }
 
-    static func deadline<C: Clock>(on clock: C, after seconds: Double) -> Deadline where C.Duration == Duration {
+    static func deadline(on clock: some Clock<Duration>, after seconds: Double) -> Deadline {
         let end = clock.now.advanced(by: .milliseconds(Int64((seconds * 1000).rounded())))
         return Deadline(
             isPast: { clock.now >= end },
