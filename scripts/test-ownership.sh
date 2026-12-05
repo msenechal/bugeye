@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for scripts/ownership.sh (contracts spec §3, K16, K24, K25): builds a throwaway git repository
+# Self-test for scripts/ownership.sh (Wave 1 contracts spec §3, K16, K24, K25; Wave 2 contracts §6, A5, N16): builds a throwaway git repository
 # and checks which branches and paths pass or fail, and with which owner.
 set -euo pipefail
 
@@ -17,8 +17,11 @@ base_repo() {
     (
         cd "$r"
         git_quiet init -b main
-        mkdir -p Sources/Core/CaptureCore Sources/Core/EditorCore Sources/BugeyeCore docs/ledgers
+        mkdir -p Sources/Core/CaptureCore Sources/Core/EditorCore Sources/BugeyeCore docs/ledgers \
+            Sources/Core/RecordingCore Sources/Core/AICore
         echo a > Sources/Core/CaptureCore/A.swift
+        echo t > Sources/Core/RecordingCore/MediaTime.swift
+        echo w > Sources/Core/AICore/AnthropicWire.swift
         echo e > Sources/Core/EditorCore/E.swift
         echo c > Sources/BugeyeCore/C.swift
         echo b > docs/backlog.md
@@ -86,6 +89,51 @@ expect quick-access feat/wave1-quick-access-x pass "" \
     "mkdir -p Sources/BugeyeApp/QuickAccess && echo q > Sources/BugeyeApp/QuickAccess/Q.swift"
 expect wiring-other "$cap" fail "belongs to editor" \
     "mkdir -p Sources/BugeyeApp/Wiring && echo w > Sources/BugeyeApp/Wiring/EditorWiring.swift"
+
+# Wave 2 (contracts spec 2026-12-05 §6, A5, N16).
+add() { echo "mkdir -p \"\$(dirname '$1')\" && echo x > '$1'"; }
+expect w2-motion feat/wave2-motion-x pass "" "$(add Sources/Core/MotionCore/Planner.swift)"
+expect w2-motion-tests feat/wave2-motion-x pass "" "$(add Tests/MotionCoreTests/PlannerTests.swift)"
+expect w2-captions feat/wave2-captions-x pass "" "$(add Sources/Core/AICore/Captions/Pipeline.swift)"
+expect w2-captions-port feat/wave2-captions-x pass "" "$(add Sources/BugeyeCore/Ports/Captions/SpeechTranscribing.swift)"
+expect w2-captions-speech feat/wave2-captions-x pass "" "$(add Sources/Mac/MacAdapters/Speech/Apple.swift)"
+expect w2-captions-wiring feat/wave2-captions-x pass "" "$(add Sources/BugeyeApp/Wiring/CaptionsWiring.swift)"
+expect w2-export feat/wave2-export-x pass "" "$(add Sources/Core/RecordingCore/Export/Budget.swift)"
+expect w2-export-app feat/wave2-export-x pass "" "$(add Sources/BugeyeApp/Export/MediaExporter.swift)"
+expect w2-timeline feat/wave2-timeline-x pass "" "$(add Sources/Core/RecordingCore/Timeline/X.swift)"
+expect w2-timeline-wiring feat/wave2-timeline-x pass "" "$(add Sources/BugeyeApp/Wiring/TimelineWiring.swift)"
+expect w2-timeline-fixtures feat/wave2-timeline-x pass "" "$(add Tests/RecordingCoreTests/Fixtures/Timeline/a.json)"
+expect w2-cross-epic feat/wave2-export-x fail \
+    "ownership export: Sources/Core/RecordingCore/Timeline/X.swift belongs to timeline" \
+    "$(add Sources/Core/RecordingCore/Timeline/X.swift)"
+expect w2-from-wave1 feat/wave1-recording-x fail \
+    "ownership recording: Sources/Core/RecordingCore/Timeline/X.swift belongs to timeline" \
+    "$(add Sources/Core/RecordingCore/Timeline/X.swift)"
+expect w1-late-fix feat/wave1-recording-x pass "" "echo x >> Sources/Core/RecordingCore/MediaTime.swift"
+expect w2-contract-media-time feat/wave2-timeline-x fail \
+    "ownership timeline: Sources/Core/RecordingCore/MediaTime.swift belongs to contract (needs a contract amendment, K2)" \
+    "echo x >> Sources/Core/RecordingCore/MediaTime.swift"
+expect w2-contract-wire feat/wave2-captions-x fail \
+    "ownership captions: Sources/Core/AICore/AnthropicWire.swift belongs to contract" \
+    "echo x >> Sources/Core/AICore/AnthropicWire.swift"
+expect w2-contract-motion-folder feat/wave2-motion-x fail \
+    "ownership motion: Sources/BugeyeCore/Motion/RecordingEdit.swift belongs to contract" \
+    "$(add Sources/BugeyeCore/Motion/RecordingEdit.swift)"
+expect w2-ledger feat/wave2-motion-x pass "" "echo l > docs/ledgers/wave-2-motion.md"
+expect w2-plan feat/wave2-timeline-x pass "" "mkdir -p docs/plans && echo p > docs/plans/2026-12-06-wave-2-timeline.md"
+expect w2-other-ledger feat/wave2-motion-x fail "ownership motion: docs/ledgers/wave-2-export.md belongs to export" \
+    "echo l > docs/ledgers/wave-2-export.md"
+expect w2-doc-from-wave1 feat/wave1-capture-x fail \
+    "ownership capture: docs/ledgers/wave-2-captions.md belongs to captions" "echo l > docs/ledgers/wave-2-captions.md"
+expect w1-ledger-from-wave2 feat/wave2-motion-x fail \
+    "ownership motion: docs/ledgers/wave-1-capture.md belongs to contract" "echo l > docs/ledgers/wave-1-capture.md"
+expect w2-claude-md feat/wave2-timeline-x fail "ownership timeline: CLAUDE.md belongs to contract" "echo x >> CLAUDE.md"
+expect w2-dashed feat/wave-2-motion-x fail \
+    "ownership: feat/wave-2-motion-x looks like a Wave 2 branch but has no known prefix" "true"
+expect w2-misspelt feat/wave2-moton-x fail \
+    "ownership: feat/wave2-moton-x looks like a Wave 2 branch but has no known prefix" "true"
+expect w2-contracts feat/wave2-contracts pass "is not an epic branch, skipped" "echo x >> CLAUDE.md"
+expect w2-amendment feat/wave2-contracts-claude-md pass "is not an epic branch, skipped" "echo x >> docs/backlog.md"
 
 if [ "$failures" -gt 0 ]; then
     echo "test-ownership: $failures failure(s)"
