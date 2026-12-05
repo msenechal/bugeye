@@ -54,6 +54,31 @@ import Testing
         #expect(FrameSampling.isGreen(PlayerFrames.centre(green)), "\(PlayerFrames.centre(green))")
     }
 
+    /// Audio a few milliseconds longer than the video (as a mixed recording can be) leaves the composition's last
+    /// frame without a source frame: it must still be drawn, and the item must not fail (PR #42 final review I1).
+    @Test(.enabled(EncoderProbe.noH264) { await EncoderProbe.shouldRun(.h264) })
+    func theTailPastTheLastVideoFrameStillDraws() async throws {
+        let dir = try TempDirectory()
+        defer { dir.remove() }
+        let movie = try await SyntheticMovie.write(
+            to: dir.file("tone.mov"), width: 320, height: 180, duration: 1, tone: true)
+        let asset = AVURLAsset(url: movie)
+        let assetEnd = try await asset.load(.duration).seconds
+        let video = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let videoEnd = try await video.load(.timeRange).end.seconds
+        #expect(assetEnd > videoEnd, "the tone must outlast the video for this test: \(assetEnd) vs \(videoEnd)")
+        let item = try await PreviewComposition.playerItem(
+            source: movie,
+            composer: SolidComposer(
+                outputSize: Size2D(width: 320, height: 180), color: RGBAColor(red: 1, green: 0, blue: 0)))
+        let frames = PlayerFrames(item)
+        let tail = try await frames.frame(at: (assetEnd + videoEnd) / 2) {
+            FrameSampling.isRed(PlayerFrames.centre($0))
+        }
+        #expect(item.status != .failed, "\(item.error?.localizedDescription ?? "")")
+        #expect(tail.map { FrameSampling.isRed(PlayerFrames.centre($0)) } == true)
+    }
+
     /// X3: no colour conversion through the compositor. The same grey frame with and without it, through the same
     /// player output, within 2 levels per channel.
     @Test(.enabled(EncoderProbe.noH264) { await EncoderProbe.shouldRun(.h264) })
