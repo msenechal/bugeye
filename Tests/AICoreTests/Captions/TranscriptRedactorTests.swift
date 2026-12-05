@@ -57,8 +57,14 @@ import Testing
 
     @Test(arguments: flagTable.indices) func mustFlag(_ index: Int) {
         let (text, flagged) = Self.flagTable[index]
-        let found = TranscriptRedactor.ranges(in: text).map { (text as NSString).substring(with: $0) }
-        #expect(found.contains(where: { $0.contains(flagged) || flagged.contains($0) }), "\(text) → \(found)")
+        // Every character of the secret is inside some flagged range: a rule flagging only part of it fails.
+        let ns = text as NSString
+        let secret = ns.range(of: flagged)
+        let ranges = TranscriptRedactor.ranges(in: text)
+        let covered = (secret.location..<(secret.location + secret.length)).allSatisfy { offset in
+            ranges.contains { $0.location <= offset && offset < $0.location + $0.length }
+        }
+        #expect(covered, "\(text) → \(ranges.map { ns.substring(with: $0) })")
     }
 
     @Test(arguments: quietTable) func mustNotFlag(_ text: String) {
