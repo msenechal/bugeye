@@ -108,3 +108,10 @@ final class JumpingClock: Clock {
         try Task.checkCancellation()
     }
 }
+
+/// Lets a closure cancel a task created after it.
+final class TaskHandle: Sendable {
+    private let task = Mutex<Task<ExportOutput, any Error>?>(nil)
+    func set(_ value: Task<ExportOutput, any Error>) { task.withLock { $0 = value } }
+    func cancel() { task.withLock { $0 }?.cancel() }
+}

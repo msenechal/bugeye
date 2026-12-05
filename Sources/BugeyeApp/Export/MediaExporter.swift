@@ -19,6 +19,8 @@ struct MediaExporter: MediaExporting {
     let clock: any Clock<Duration>
     /// Test seam (plan P6): told what happened to each composition request of an MP4 export.
     var compositorObserver: (@Sendable (FrameCompositor.Event) -> Void)?
+    /// Test seam: runs once the output is rendered, before the export returns (PR #49 final review I1).
+    var afterRender: (@Sendable () async -> Void)?
 
     /// `freeBytes` and `clock` are test seams (X7).
     init(
@@ -53,6 +55,7 @@ struct MediaExporter: MediaExporting {
                         job, edit: edit, width: width, fps: fps, deadline: deadline, reporter: reporter)
                 }
             }
+            await afterRender?()
             reporter.report(1)
             ExportLog.done(elapsed: ContinuousClock.now - started, outputSeconds: output.duration)
             return output

@@ -210,6 +210,45 @@ import Testing
         )
     }
 
+    /// A cancel that arrives after rendering (during the preview frame or the GIF's finalize) still throws
+    /// `cancelled` and removes the output (PR #49 final review I1, contracts §4.5).
+    @Test(.enabled(EncoderProbe.noH264) { await EncoderProbe.shouldRun(.h264) })
+    func aCancelAfterRenderingStillCancelsAndRemovesTheOutput() async throws {
+        let dir = try TempDirectory()
+        defer { dir.remove() }
+        let source = try await SyntheticMovie.write(to: dir.file("source.mov"), width: 320, height: 180, duration: 1)
+        let work = try ExportFixtures.workFolder(in: dir)
+        for format in [ExportFormat.mp4(captions: .off), .gif(width: .w480, fps: 10, burnCaptions: false)] {
+            let handle = TaskHandle()
+            var exporter = MediaExporter()
+            exporter.afterRender = { handle.cancel() }
+            let job = ExportFixtures.job(
+                source: source, edit: ExportFixtures.edit(width: 320, height: 180, duration: 1), format: format,
+                work: work)
+            let task = Task { try await exporter.export(job, progress: { _ in }) }
+            handle.set(task)
+            switch await task.result {
+            case .success: Issue.record("\(format): a cancel after rendering returned the output")
+            case .failure(let error): #expect(error as? ExportError == .cancelled, "\(format)")
+            }
+            #expect(ExportFixtures.contents(work).isEmpty, "\(format)")
+        }
+    }
+
+    @Test func underCancellationTheDeadlineStillWinsAndAnythingElseIsCancelled() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return (
+                MediaExporter.map(ExportError.timedOut), MediaExporter.map(ExportError.encoderFailed),
+                MediaExporter.map(SyntheticMovie.Failure("x"))
+            )
+        }
+        let (timedOut, encoder, other) = await task.value
+        #expect(timedOut == .timedOut)
+        #expect(encoder == .cancelled)
+        #expect(other == .cancelled)
+    }
+
     @Test func progressNeverGoesBackAndTheFinalOneAlwaysGoesOut() {
         let log = ProgressLog()
         let progress = ExportProgress(log.report)
