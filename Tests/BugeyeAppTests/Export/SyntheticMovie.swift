@@ -117,6 +117,9 @@ enum SyntheticMovie {
                 guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: Int32(fps)))
                 else { throw Failure(writer.error?.localizedDescription ?? "frame \(frame) refused") }
                 frame += 1
+                // An input with nothing left is finished at once, or the writer holds the other one for it
+                // (macos run 47529540880: video stalled at frame 83 of 90 after the last audio chunk).
+                if frame == frames { video.markAsFinished() }
                 lastProgress = ContinuousClock.now
             } else if audioReady, let audio {
                 let sample = try toneSample(chunk: chunk, format: audio.format)
@@ -124,6 +127,7 @@ enum SyntheticMovie {
                     throw Failure(writer.error?.localizedDescription ?? "audio \(chunk) refused")
                 }
                 chunk += 1
+                if chunk == chunks { audio.input.markAsFinished() }
                 lastProgress = ContinuousClock.now
             } else {
                 guard ContinuousClock.now - lastProgress < .seconds(10) else {
@@ -132,8 +136,6 @@ enum SyntheticMovie {
                 try await Task.sleep(for: .milliseconds(2))
             }
         }
-        video.markAsFinished()
-        audio?.input.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw Failure(writer.error?.localizedDescription ?? "the writer didn't finish")
