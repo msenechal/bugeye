@@ -15,17 +15,30 @@ Trust this file and `git log` over memory.
 | 5 | done | f629ff2 | seen failing on the missing names; the keyframe count test failed on a wrong expected count (12, not 11) in the test |
 | 6 | done | 7f0e902 | seen failing; rule 5's accepted case failed on a text over 84 characters in the test |
 | 7–8 | done | 7fc8473 | seen failing on the missing names |
+| PR 1 | ready | 2abf80c | #38; `linux`, `macos`, `review` green on 2abf80c; claude-review: 1 Minor (partial-match test), fixed in a95c678 |
+| 9 | done | 013914c | seen failing on the missing names; a first draft hung the cancellation test (the harness's instant sleep ended the screen budget before the gate held), fixed in the harness |
+| 10 | done | 508274e | seen failing on the missing names |
 
 ## Rulings
 
 Plan rulings P1–P12 are in the plan. Every later deviation is recorded here as `Ruling: <what and why> (cost if wrong: …)`.
 
 - Ruling: stacked PRs (plan table) are each opened against `main`; the later PR's diff includes the earlier one until it merges. GitHub's CI only runs on PRs to `main`, so stacking onto a branch would leave a PR without `linux`/`macos`. (cost if wrong: low; review reads a larger diff.)
+- Ruling: with Claude chosen, a Claude failure re-chunks this chunk and every later one with the on-device limits (8 spans, 120 words) before the on-device path runs; Claude's chunks (up to 120 spans) would overflow the on-device model. `.cleaning(fraction)` uses the new total. (cost if wrong: none.)
+- Ruling: a cached transcript (Redo Captions) skips screen reading (spec §7), but the vocabulary still comes from the timeline's element titles and app names, so cleanup keeps those product names. (cost if wrong: low; OCR-only terms aren't used on a redo.)
+- Ruling: a half of a `.tooLong` split that fails is raw with `.busy` when the model was busy, else `.failed`; it isn't retried (spec: "tries each half once"). A `.busy` retry that then answers `.tooLong` is split like a first answer. (cost if wrong: low.)
+- Ruling: chunks left raw because the on-device model is unavailable get no `chunk …` log line (§5.8 names no failure for them); the result line carries the outcome. A failed transcription logs `transcription failed <case>` (case name only). (cost if wrong: none.)
+- Ruling: `CaptionPipeline.claudeReason(for:)` is public so the mapping table is tested directly. (cost if wrong: none.)
 - Ruling: `VocabularyStopWords` keeps the first 200 words of the frequency list; "open", "close" and "start" fell past 200, so a capitalised `Open` on screen is a term. UI verbs as terms are harmless: `forClaude` sends them only when spoken, and spelling them as on screen is what cleanup wants. (cost if wrong: none.)
 
 - Ruling (final review of #38, I1 Important): a chunk boundary could cut a secret in two (`card 4111 1111 | 1111 1111`, `password: | hunter22`), and each half was sent unredacted. `CleanupChunk` gains `flagged` (global indices), which `CleanupChunker.chunk` fills by reading the chunk with 16 words of context on each side; the Claude cleaner redacts and restores with those flags plus its own. Test `aSecretSplitAcrossChunksIsRedactedInBoth` failed first. (cost if wrong: none.)
 - Ruling (final review of #38, I2 Important): three validator rules had tests that passed with the rule deleted. Each rule now has a case that breaks only it; checked by deleting each rule in turn (run length, share, 84 characters, 40 words: each fails exactly its own test). (cost if wrong: none.)
 - Ruling (final review of #38, M1): stale `R4`/`R6`/`R2` references corrected to plan rulings P4, P6, P2. M4's two untested redaction paths (a draft text with no flagged word, two placeholders in one span) now have tests. (cost if wrong: none.)
+
+- Ruling (final review of #41, I1 Important): "the reason shown is the first raw chunk's" had no test; `theFirstRawChunksReasonIsShown` fails when the first reason is overwritten (mutation checked). (cost if wrong: none.)
+- Ruling (final review of #41, I2 Important): the re-chunking after a Claude failure had no test; `aClaudeFailureReChunksForTheOnDeviceModel` fails without it (mutation checked). (cost if wrong: none.)
+- Ruling (final review of #41, M5, M6): `sentToClaude` now uses the reason mapping (a cleaner's own `.llm(.missingKey)` sends nothing; test failed first); the second half of a `.tooLong` split checks cancellation first. (cost if wrong: none.)
+- Ruling (final review of #41, M4): Download Now waits (at most 1 s) for the download to report itself running before the first read, so `Downloading…` is the first status. The new test passed before the change (the fake's scheduling happens to order it); kept as a guard. (cost if wrong: none.)
 
 ## Answers settled on the SDK (S13, S24)
 
@@ -40,4 +53,7 @@ Nothing yet.
 - (#38 review M2) Spoken forms of secrets aren't flagged: `my password is hunter22`, `morgan at example dot com`, `sk dash ant …`. design/07's rules need `:` or `=`; S7 names only those rules. A transcript-only rule (`password|passcode|pin` followed by a value, a spoken-email shape) would close it.
 - (#38 review M3) `forClaude`'s fuzzy match lets short on-screen names through (`Mike` when "like" is said: distance 1 at length 4, as §5.3 allows). Consider an exact normalised match under 6 characters.
 - (#38 review M5) A single-word element title that isn't name-like (`inbox`) isn't kept, though §5.3 keeps titles of up to 4 words whole; harmless for spelling.
+- (#41 review M1) Cancelling while reading the screen isn't timed: a regression that waited for the 15 s budget would still pass.
+- (#41 review M2) Cancelling during the 2 s busy-retry wait, and the loop-top cancellation check, have no tests.
+- (#41 review M3) The pane model's generation check has no test (needs a fake whose availability can be held).
 - (#38 review M6) Ranking ties sort case-sensitively (`Zebra` before `apple`).
