@@ -217,8 +217,10 @@ final class TimelineWindowController: NSObject, TimelineWindow, NSWindowDelegate
         guard flags.isEmpty || shift else { return false }
         switch event.keyCode {
         case 49: session.togglePlay()  // Space
-        case 123: shift ? session.stepSeconds(-1) : session.stepFrames(-1)  // ←
-        case 124: shift ? session.stepSeconds(1) : session.stepFrames(1)  // →
+        case 123:  // ←
+            if shift { session.stepSeconds(-1) } else { session.stepFrames(-1) }
+        case 124:  // →
+            if shift { session.stepSeconds(1) } else { session.stepFrames(1) }
         case 51, 117: session.deleteSelection()  // ⌫, Delete
         case 53: session.select(nil)  // Esc
         default:

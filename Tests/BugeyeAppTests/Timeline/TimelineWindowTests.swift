@@ -247,16 +247,7 @@ final class TimelineAppFixture {
         session.movePlayhead(to: 5)
         session.setTrimEndAtPlayhead()
         session.export(ExportChoices(format: .mp4, captionExport: .off))
-        var delivered: CaptureItem?
-        _ = await TimelineAppFixture.eventually {
-            delivered =
-                fixture.bus.item(item.id) == nil
-                ? nil
-                : fixture.sessions.lastExport.flatMap { name in
-                    name.hasSuffix(".mp4") ? fixture.bus.item(item.id) : nil
-                }
-            return delivered != nil
-        }
+        _ = await TimelineAppFixture.eventually { fixture.sessions.lastExport?.hasSuffix(".mp4") == true }
         #expect(fixture.sessions.lastExport == "Recording 1 (edited).mp4")
         let file = fixture.dir.url.appendingPathComponent("Saved/Recording 1 (edited).mp4")
         #expect(FileManager.default.fileExists(atPath: file.path))

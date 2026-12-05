@@ -107,13 +107,13 @@ final class LanesView: NSView {
                 ($0.id, $0.range, TimelineStrings.zoomLabel(scale: $0.scale, followsPointer: $0.followsPointer))
             },
             in: laneRect(.zoom), fill: Self.accent.withAlphaComponent(0.35), border: Self.accent,
-            selected: { if case .zoom($0) = self.session.selection { true } else { false } })
+            selected: { self.session.selection == .zoom($0) })
         drawBlocks(
             session.document.captions.map {
                 ($0.id, $0.range, $0.text.isEmpty ? TimelineStrings.emptyCaption : $0.text)
             },
             in: laneRect(.captions), fill: NSColor.white.withAlphaComponent(0.12), border: nil,
-            selected: { if case .caption($0) = self.session.selection { true } else { false } })
+            selected: { self.session.selection == .caption($0) })
         drawOutsideTrim()
         drawTrimHandles()
         drawPlayhead()
