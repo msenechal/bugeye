@@ -209,9 +209,16 @@ final class InputMonitor {
         let generation = focusGeneration
         let host = HostClock.now()
         let lookup = frontWindow
-        Task.detached { [weak self] in
+        // A GCD queue, not the cooperative pool: the window list is a blocking window-server call, and blocked
+        // pool threads stall every task in the process (PR #43's macos run: a held lookup starved the test
+        // process for 23 s). Concurrent, since a stale lookup may still be running when a newer one starts.
+        Self.lookupQueue.async { [weak self] in
             let window = lookup(app.pid)
-            await MainActor.run { self?.applyFocus(app, window: window, host: host, generation: generation) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.applyFocus(app, window: window, host: host, generation: generation)
+                }
+            }
         }
     }
 
