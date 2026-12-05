@@ -54,7 +54,8 @@ Copied from the contracts ledger (Wave 1 K39):
 - Ruling (final review of #44, I1): the close's write is a task chained after any write in flight, kept by `TimelineSessions` and awaited by `finish()`, so the last edit survives a close during a save. (cost if wrong: none.)
 - Ruling (final review of #44, I2): closing applies L19 to an empty caption still selected, as a deselect would. (cost if wrong: none.)
 - Ruling (final review of #44, I3): `finish()` (the termination gate's finish) closes every window: `editingEnded`, `closed()`, its write; the window controller's `close()` runs first so AppKit's window goes too. (cost if wrong: low.)
-- Ruling (final review of #44, M1, M5): a cancel landing while delivery is moving the file still delivers it (delivery checks cancellation only before it starts); Quick GIF shows its panel after loading (≤ 10 s). Both accepted; backlog. (cost if wrong: low.)
+- Ruling (final review of #44, M5): Quick GIF shows its panel after loading (≤ 10 s); backlog. (cost if wrong: low.)
+- Ruling (final review of #44 M1, claude-review on #44): a cancel that lands while delivery moves the file removes the moved file and its `.srt` and delivers nothing (no clipboard, no badge, no `created`); the job reports it cancelled, with no alert. (cost if wrong: none.)
 
 ## Waiting on user
 
@@ -62,7 +63,6 @@ Nothing yet.
 
 ## Backlog
 
-- 2026-12-05, #44 final review M1: check cancellation inside delivery before the final move and `created`.
 - 2026-12-05, #44 final review M5: show the Quick GIF panel before loading, with a placeholder summary.
 - 2026-12-05, #44 final review M6: a test with a window export and a Quick GIF running together (one quit alert); a test where the preparer ignores cancellation (the `!isClosed` guard).
 - 2026-12-05, #39 final review M6: an MP4 delivered to the temp folder leaves its `.srt` there; Quick Access's Save moves only the movie, so the subtitles are purged with the temp folder.

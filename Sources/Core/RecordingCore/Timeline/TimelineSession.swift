@@ -753,6 +753,7 @@ struct TimelineExportJob: Sendable {
             log("delivered \(item.fileURL.lastPathComponent)")
             return .delivered(item)
         } catch {
+            if error.isCancelled { return .cancelled }
             log("export failed: delivery")
             return .failed(error.description)
         }
