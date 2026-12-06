@@ -1,39 +1,31 @@
 # Bugeye. `make test-core` is what Linux runs; everything else needs a Mac with Xcode (spec §6).
 SHELL := /bin/bash
 
-PORTABLE_TESTS := BugeyeCoreTests BugeyeFeaturesTests BugeyeTestSupportTests \
-	CaptureCoreTests QuickAccessCoreTests EditorCoreTests RecordingCoreTests MotionCoreTests \
-	TextCoreTests ProvenanceCoreTests SearchCoreTests CollectionsCoreTests GuideCoreTests AICoreTests
-empty :=
-space := $(empty) $(empty)
-CORE_FILTER := ^($(subst $(space),|,$(strip $(PORTABLE_TESTS))))\.
-
-FORMAT_PATHS := Package.swift Sources Tests
 # Where `make install` puts the app. Not /Applications while the first build's Bugeye.app lives there.
 INSTALL_DIR ?= $(HOME)/Applications
 SIGN_IDENTITY ?= Bugeye Dev
 
 .PHONY: build test test-core lint format guards ownership icon bundle cert install fixture check-release-symbols clean
 
+# Every target, test targets included, in one build (so `make test` after it builds nothing).
 build:
-	swift build
+	swift build --build-tests
 
 test:
 	swift test
 
+# The portable targets' list is in scripts/test-core.sh (CI's Linux job runs the scripts without make).
 test-core:
-	swift test --filter '$(CORE_FILTER)'
+	scripts/test-core.sh
 
 lint:
-	swift format lint --strict --recursive --parallel $(FORMAT_PATHS)
+	scripts/format.sh lint
 
 format:
-	swift format format --in-place --recursive --parallel $(FORMAT_PATHS)
+	scripts/format.sh format
 
 guards:
-	scripts/guards.sh
-	scripts/test-guards.sh
-	scripts/test-ownership.sh
+	scripts/check-guards.sh
 
 # Folder ownership of an epic branch against BASE (contracts spec §3).
 BASE ?= origin/main
@@ -43,7 +35,7 @@ ownership:
 # macOS only from here on.
 
 icon:
-	swift run -c release BugeyeIconTool build/icon
+	swift run -c release --scratch-path=.build/release-scratch BugeyeIconTool build/icon
 
 bundle:
 	scripts/bundle.sh
