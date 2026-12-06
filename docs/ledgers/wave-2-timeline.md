@@ -23,6 +23,10 @@ Trust this file and `git log` over memory.
 | 12–14 | done | see log | session open/close, captions, editing, preview, autosave: 40 tests; L8, L19 mutation-checked (removing the rewrite or the flag restore fails them) |
 | 15–16 | done | see log | export flow and Quick Access Export GIF: 22 tests; two test bugs found by a 25× loop and fixed (a check before the export started; counting the source's own `created`) |
 | debug | done | see log | `TimelineDebugParsing`, `TimelineDebugState`, lookups by name: portable, Linux-tested |
+| 17–21 | done | #47 (merged 844a8df) | the window; macos CI the check; final review 7 Important fixed |
+| 22 | done | see log | `TimelineWiring.install`; a manual macos run (47556130965) found `PreviewComposition.renderSize` main-actor isolated: the wiring calls `ExportBudget.previewSize`, see ruling |
+| 23 | done | 44855c7 | L28 end-to-end with `Motion()`, `MediaExporter()`, `AssetMovieInfo` behind `EncoderProbe` |
+| 24 | done | see log | checklist `docs/checklists/wave-2-timeline.md`; wiring PR opened with `needs-mac-check` |
 | 8 | done | 1a88a17 | seen failing on the missing names; `TimelineWindowLayout` added (the macOS minimum-size check needs portable heights) |
 
 ## Rulings
@@ -64,9 +68,15 @@ Copied from the contracts ledger (Wave 1 K39):
 - Ruling (final review of #47, M8): a second timeline window open at once doesn't save its frame (AppKit allows one window per autosave name); the first one's frame is what is remembered. (cost if wrong: none.)
 - Ruling (final review of #47, I7): "the caption field swallows keys while editing" is tested through the chrome model's `isEditingCaption`, not a real field editor; the Mac batch covers it by hand (checklist F2). (cost if wrong: low.)
 
+- Ruling: the wiring's `previewSize` is `ExportBudget.previewSize(viewPixels:source:)`, the pure function `PreviewComposition.renderSize` forwards to (export §4 says so): `PreviewComposition` is main-actor isolated and the port is `@Sendable`. (cost if wrong: none.)
+
+- Ruling (final review of #53): timeline log lines are `.notice` (as captions'), so `log show` finds them; file names are logged `.public` like captions' lines (Recording's are `.private`), because the checklists read them; never caption text. (cost if wrong: low: file names in the unified log.)
+- Ruling (final review of #53): the stale `Export-*` sweep runs at launch (`context.onLaunch`), not inside `install`, so building the services in tests touches no files. (cost if wrong: none.)
+- Ruling (final review of #53, 12): `finish()` drops loads in flight, and a load whose entry was dropped opens nothing, so quitting can't open a window. (cost if wrong: none.)
+
 ## Waiting on user
 
-Nothing yet.
+- The Mac batch (spec §9 item 4, with `BUGEYE_REQUIRE_ENCODER=1`) and the manual pass (`docs/checklists/wave-2-timeline.md`) on the wiring PR.
 
 ## Backlog
 

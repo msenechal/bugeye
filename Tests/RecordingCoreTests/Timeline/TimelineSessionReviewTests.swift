@@ -103,3 +103,19 @@ import Testing
         #expect(session.document.captions.first { $0.id == first }?.text == "First")
     }
 }
+
+/// Final review of #53: a recording still loading when Bugeye quits never opens a window.
+@MainActor @Suite struct TimelineSessionsQuitWhileLoadingTests {
+    @Test func aLoadFinishingDuringQuitOpensNothing() async throws {
+        let gate = FakeGate()
+        let fixture = try TimelineFixture(movieInfo: FakeMovieInfo(gate: gate))
+        let item = try fixture.recording()
+        let task = fixture.sessions.open(item)
+        await fixture.sessions.finish()
+        gate.open()
+        await task.value
+        #expect(fixture.sessions.session(item.id) == nil)
+        #expect(fixture.documentWindows.openCount == 0)
+        #expect(fixture.windows.isEmpty)
+    }
+}
