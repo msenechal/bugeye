@@ -9,11 +9,15 @@ config="${CONFIG:-release}"
 app="build/Bugeye.app"
 bundle_id="dev.msenechal.bugeye"
 
-swift build -c "$config" --product BugeyeApp
-bin="$(swift build -c "$config" --show-bin-path)/BugeyeApp"
+# Release builds keep their own scratch path: with one shared .build, every debug build makes the next
+# release build recompile most modules (measured, wave-2-contracts ledger, CI speed amendment).
+scratch() { [ "$1" = release ] && echo "--scratch-path=.build/release-scratch" || echo "--scratch-path=.build"; }
+
+swift build -c "$config" "$(scratch "$config")" --product BugeyeApp
+bin="$(swift build -c "$config" "$(scratch "$config")" --show-bin-path)/BugeyeApp"
 
 rm -rf build/icon
-swift run -c release BugeyeIconTool build/icon
+swift run -c release "$(scratch release)" BugeyeIconTool build/icon
 iconutil -c icns build/icon/Bugeye.iconset -o build/icon/Bugeye.icns
 
 rm -rf "$app"

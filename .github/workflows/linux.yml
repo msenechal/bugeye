@@ -2,6 +2,8 @@ name: linux
 
 # Tier 0 on GitHub: the portable core, format and bug-class guards, in the pinned Swift image.
 # Read-only and no secrets. Runs for ready pull requests to main, pushes to main and manual runs.
+# The steps call scripts/ directly (the Makefile's targets wrap the same scripts): the image has no make,
+# and installing it from the Ubuntu mirrors once failed the job before any code ran.
 on:
   pull_request:
     branches: [main]
@@ -9,6 +11,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      clean:
+        description: Build from scratch (ignore the build cache)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -30,21 +37,47 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Install make
-        run: command -v make || (apt-get update && apt-get install -y --no-install-recommends make)
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0  # the ownership check needs the merge base
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # A change to documentation only (docs/, design/, root *.md) can't change the portable tests or the
+      # format check: they are skipped and the job still reports. Ownership and guards always run.
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event_name == 'push' && github.event.before || '' }}
+        run: scripts/ci-scope.sh "$BASE" >> "$GITHUB_OUTPUT"
       - name: Folder ownership (contracts spec §3)
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          make ownership BASE="origin/$BASE_REF"
+        run: scripts/ownership.sh "origin/$BASE_REF"
+      # Build cache (CI speed amendment, wave-2-contracts ledger): only pushes to main and manual runs save
+      # it; pull requests restore main's newest. Content-derived file times make the restored build exact.
+      - name: Stamp file times from content
+        if: steps.scope.outputs.code == 'true'
+        run: scripts/ci-mtimes.sh
+      - name: Restore build cache
+        if: ${{ steps.scope.outputs.code == 'true' && !inputs.clean }}
+        uses: actions/cache/restore@v5
+        with:
+          path: .build
+          key: linux-build-v1-swift-6.4.3-noble-${{ github.sha }}
+          restore-keys: linux-build-v1-swift-6.4.3-noble-
       - name: Portable tests
-        run: make test-core
+        id: tests
+        if: steps.scope.outputs.code == 'true'
+        run: scripts/test-core.sh
       - name: Format
-        run: make lint
+        if: steps.scope.outputs.code == 'true'
+        run: scripts/format.sh lint
       - name: Bug-class guards
-        run: make guards
+        run: scripts/check-guards.sh
+      - name: Save build cache
+        if: ${{ always() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .build
+          key: linux-build-v1-swift-6.4.3-noble-${{ github.sha }}

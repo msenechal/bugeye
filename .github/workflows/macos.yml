@@ -9,6 +9,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      clean:
+        description: Build from scratch (ignore the build cache)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -32,13 +37,50 @@ jobs:
       BUGEYE_KEYCHAIN_TESTS: "1"
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2  # a pull request's merge commit and its base (scripts/ci-scope.sh)
+      # A change to documentation only (docs/, design/, root *.md) can't change a build or test result: the
+      # job then reports success without building (CI speed amendment). Manual runs always build.
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event_name == 'push' && github.event.before || '' }}
+        run: scripts/ci-scope.sh "$BASE" >> "$GITHUB_OUTPUT"
       - name: Select Xcode 27
-        run: scripts/select-xcode.sh
+        id: xcode
+        if: steps.scope.outputs.code == 'true'
+        run: |
+          scripts/select-xcode.sh
+          echo "toolchain=$(xcodebuild -version | tr -c 'A-Za-z0-9.\n' '-' | paste -sd- -)-$(uname -m)" >> "$GITHUB_OUTPUT"
+      # Build cache (CI speed amendment, wave-2-contracts ledger). .build holds the debug and test build and
+      # .build/release-scratch the release build. Only pushes to main and manual runs save it; pull requests
+      # restore main's newest. Content-derived file times make the restored build incremental and exact.
+      - name: Stamp file times from content
+        if: steps.scope.outputs.code == 'true'
+        run: scripts/ci-mtimes.sh
+      - name: Restore build cache
+        if: ${{ steps.scope.outputs.code == 'true' && !inputs.clean }}
+        uses: actions/cache/restore@v5
+        with:
+          path: .build
+          key: macos-build-v1-${{ steps.xcode.outputs.toolchain }}-${{ github.sha }}
+          restore-keys: macos-build-v1-${{ steps.xcode.outputs.toolchain }}-
       - name: Build
+        id: build
+        if: steps.scope.outputs.code == 'true'
         run: make build
       - name: All tests
+        if: steps.scope.outputs.code == 'true'
         run: make test
       - name: Bundle (ad hoc signed)
+        if: steps.scope.outputs.code == 'true'
         run: make bundle
       - name: Release build has no debug channel
+        if: steps.scope.outputs.code == 'true'
         run: make check-release-symbols
+      - name: Save build cache
+        if: ${{ always() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .build
+          key: macos-build-v1-${{ steps.xcode.outputs.toolchain }}-${{ github.sha }}
